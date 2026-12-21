@@ -1,0 +1,34 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install protoc for the generated bindings check
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSLo protoc.zip https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protoc-36.2-linux-x86_64.zip
+          echo '121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278  protoc.zip' | sha256sum --check
+          unzip -q protoc.zip -d protoc
+          echo "$PWD/protoc/bin" >> "$GITHUB_PATH"
+      - name: Test the default build
+        if: github.event_name == 'pull_request'
+        run: make check-gen build lint test
+      - name: Test the default and native builds
+        if: github.event_name != 'pull_request'
+        run: make check-gen build-all lint-all test-all

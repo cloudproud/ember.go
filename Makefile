@@ -1,0 +1,56 @@
+.DEFAULT_GOAL := build
+RUNTIME_ASSETS := edge_core.wasm libedge_core-linux-amd64.a ember-proto.tar.gz
+include runtime.mk
+
+.PHONY: build lint test smoke build-all lint-all test-all wasm native refresh gen check-gen generate
+
+# Build exactly what a module consumer gets. Only refresh changes the embedded runtime.
+wasm: runtime
+	cmp edge_core.wasm "$(RUNTIME_DIR)/edge_core.wasm" || { echo 'Run make refresh to update edge_core.wasm.' >&2; exit 1; }
+
+refresh: runtime
+	cp "$(RUNTIME_DIR)/edge_core.wasm" edge_core.wasm
+
+build: wasm
+	CGO_ENABLED=0 go build ./...
+
+lint: wasm
+	test -z "$$(gofmt -l *.go cmd emberpb)"
+	CGO_ENABLED=0 go vet ./...
+
+test: wasm
+	CGO_ENABLED=0 go test -count=1 ./...
+
+smoke: wasm
+	CGO_ENABLED=0 go run ./cmd/smoke
+
+# The cgo adapter links -ledge_core. Keep the platform-specific asset out of the module.
+NATIVE := CGO_ENABLED=1 CGO_LDFLAGS="-L$(CURDIR)/data/native $(CGO_LDFLAGS)"
+
+native: runtime
+	mkdir -p data/native
+	ln -sf "$(RUNTIME_DIR)/libedge_core-linux-amd64.a" data/native/libedge_core.a
+
+build-all: build native
+	$(NATIVE) go build -tags ember_native ./...
+
+lint-all: lint native
+	$(NATIVE) go vet -tags ember_native ./...
+
+test-all: test native
+	$(NATIVE) go test -tags ember_native -count=1 ./...
+
+# Use the protoc-gen-go version in go.mod. Keep temporary packages out of go list ./...
+generate: runtime
+	rm -rf data/.generated
+	mkdir -p data/.generated
+	go build -o data/.generated/protoc-gen-go google.golang.org/protobuf/cmd/protoc-gen-go
+	protoc -I "$(RUNTIME_DIR)/proto" --plugin=protoc-gen-go=data/.generated/protoc-gen-go \
+		--go_out=data/.generated --go_opt=module=github.com/cloudproud/ember.go "$(RUNTIME_DIR)"/proto/ember/v1/*.proto
+
+gen: generate
+	rm -f emberpb/*.pb.go
+	cp data/.generated/emberpb/*.pb.go emberpb/
+
+check-gen: generate
+	diff -ru emberpb data/.generated/emberpb
