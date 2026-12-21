@@ -20,7 +20,8 @@ Upgrading from v0.1.0? Remove the SDK's `CGO_LDFLAGS` and archive download unles
 ## Capture requests
 
 Create one client per service process. Read a connection key from a private file, wrap the handler and close the
-client on shutdown. Replace `shop` with the service node name.
+client on shutdown. Replace `shop` with the service node name. The SDK uses the edge API in the key.
+New keys default to `https://edge.lab.ember.cloudproud.io`; use `ember key new --platform URL` for another deployment.
 
 ```go
 package main
