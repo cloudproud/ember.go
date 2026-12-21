@@ -263,7 +263,11 @@ func (s *shipper) send(ctx context.Context, inst *instanceKey) (o outcome, after
 		var body bytes.Buffer
 		body.Grow(len(b.raw))
 		s.gz.Reset(&body)
-		if !inst.producer.seal(b.raw, s.gz) || s.gz.Close() != nil {
+		if err := inst.producer.seal(b.raw, s.gz); err != nil || s.gz.Close() != nil {
+			if err == errRuntimeTrap {
+				// A trapped guest may have partially changed its allocator or producer.
+				s.p.drop(inst)
+			}
 			s.counts.errors.Add(1)
 			s.counts.unsent.Add(uint64(b.items))
 			s.log.Error("ember: could not seal capture batch; dropped", "items", b.items)

@@ -218,6 +218,7 @@ type platform struct {
 	client       *http.Client
 	log          *slog.Logger
 	errors       *atomic.Uint64 // Stats.Errors
+	newProducer  producerFactory
 	// offset is what the platform's clock is ahead of the local one, in
 	// nanoseconds, from the Date of its answers; it dates signatures.
 	offset atomic.Int64
@@ -234,7 +235,7 @@ type platform struct {
 type instanceKey struct {
 	id       string
 	key      ed25519.PrivateKey
-	producer *producer
+	producer producer
 }
 
 func (inst *instanceKey) close() {
@@ -244,7 +245,7 @@ func (inst *instanceKey) close() {
 }
 
 func newPlatform(base *url.URL, enrollment enrollment, service, name string, params map[string]string, log *slog.Logger,
-	errs *atomic.Uint64) *platform {
+	errs *atomic.Uint64, factory producerFactory) *platform {
 	port := base.Port()
 	switch {
 	case port != "":
@@ -254,6 +255,7 @@ func newPlatform(base *url.URL, enrollment enrollment, service, name string, par
 		port = "80"
 	}
 	p := &platform{
+		newProducer:  factory,
 		instancesURL: base.JoinPath("v1", "instances").String(),
 		captureURL:   base.JoinPath("v1", "capture").String(),
 		routeAddr:    net.JoinHostPort(base.Hostname(), port),
@@ -284,7 +286,7 @@ func (p *platform) instance() (*instanceKey, <-chan struct{}) {
 	return p.inst, p.ready
 }
 
-// drop forgets inst after the platform refused it (401) and makes the client
+// drop forgets inst after a refusal (401) or runtime trap and makes the client
 // register again with a new instance key, unless inst is no longer current:
 // concurrent refusals of one instance cause one registration.
 func (p *platform) drop(inst *instanceKey) {
@@ -447,7 +449,7 @@ func (p *platform) registerOnce(ctx context.Context) (inst *instanceKey, err err
 	if err != nil || !validUUID(r.Id) || !validUUID(r.NodeId) {
 		return nil, errors.New("invalid registration response")
 	}
-	producer := newProducer(b.Bytes())
+	producer := p.newProducer(b.Bytes())
 	if producer == nil {
 		return nil, errors.New("invalid registration sealing parameters")
 	}

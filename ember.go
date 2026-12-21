@@ -37,6 +37,9 @@ type Event = emberpb.Event
 
 // Config configures a Client. Zero values select defaults.
 type Config struct {
+	// Runtime selects the local sealing implementation. The default uses
+	// embedded WebAssembly via wazero and needs no native libraries.
+	Runtime Runtime
 	// Service is the name of the service node the instance registers for
 	// (ADR 0021). Required with Key.
 	Service string
@@ -158,6 +161,10 @@ func (s Stats) LogValue() slog.Value {
 // invalid configuration is an error; an unreachable or refusing platform is
 // logged and counted (ADR 0003).
 func New(_ context.Context, cfg Config) (*Client, error) {
+	factory, err := cfg.Runtime.factory()
+	if err != nil {
+		return nil, err
+	}
 	switch {
 	case cfg.MaxBodyBytes < 0:
 		return nil, errors.New("ember: negative MaxBodyBytes")
@@ -209,7 +216,7 @@ func New(_ context.Context, cfg Config) (*Client, error) {
 	c := &Client{cfg: cfg, log: log}
 	if platformURL != nil {
 		c.platform = newPlatform(platformURL, cfg.Key.enrollment, cfg.Service, cfg.InstanceName, cfg.InstanceParams, log,
-			&c.counts.errors)
+			&c.counts.errors, factory)
 		c.shipper = newShipper(c.platform, cfg.QueueBytes, &c.counts)
 		ctx, cancel := context.WithCancel(context.Background())
 		c.stop = cancel

@@ -6,21 +6,16 @@ telemetry, not requests.
 
 ## Install
 
-Use Go 1.25 or newer, cgo and a C compiler. From the service's Go module on Linux x86-64 with glibc,
-install the module and download its matching static library:
+From your service's module with Go 1.25 or newer:
 
 ```sh
-go get github.com/cloudproud/ember.go@v0.1.0
-mkdir -p .ember/v0.1.0
-curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.1.0/libedge_core-linux-amd64.a \
-  -o .ember/v0.1.0/libedge_core.a
-export CGO_ENABLED=1
-export CGO_LDFLAGS="-L$PWD/.ember/v0.1.0 ${CGO_LDFLAGS:-}"
+go get github.com/cloudproud/ember.go@v0.2.0
 ```
 
-Keep the cgo settings in your build environment. The archive is linked into the executable, not needed at runtime.
-When upgrading, update the module and archive together. Other targets require a matching `libedge_core.a`
-built for that platform.
+The SDK embeds the sealing module and runs it with [wazero](https://wazero.io/). No cgo, C compiler, Rust
+toolchain or separate downloads are required. You can build with `CGO_ENABLED=0 go build ./...`.
+
+Upgrading from v0.1.0? Remove the SDK's `CGO_LDFLAGS` and archive download unless you opt into native sealing.
 
 ## Capture requests
 
@@ -60,3 +55,36 @@ To export spans, pass `client.TraceClient()` to `otlptrace.New` and put the serv
 
 With a disposable service and a private key file, `EMBER_SERVICE=shop EMBER_KEY_FILE=/etc/ember/shop.key go run ./cmd/smoke`
 from this repository sends one synthetic request and one span and waits for acceptance.
+
+## Choose a runtime
+
+Set `ember.Config.Runtime` per client. All options use the same local extraction, redaction and sealing code.
+
+| Value | When to use it |
+|---|---|
+| `ember.RuntimeWazero` (default) | Choose automatically: wazero compiles where supported and interprets elsewhere. |
+| `ember.RuntimeInterpreter` | Run without generating executable code, for example on a restricted host. |
+| `ember.RuntimeNative` | Link the native Rust library using cgo. Requires the build steps below. |
+
+```go
+client, err := ember.New(ctx, ember.Config{Service: "shop", Key: key, Runtime: ember.RuntimeInterpreter})
+```
+
+Each registration gets isolated WebAssembly memory. Compilation runs once per engine in the background,
+not on the request path. Sealing failures drop the batch; no runtime sends unsealed data.
+
+### Optional native build
+
+On Linux x86-64 with glibc and a C compiler, download the archive for the installed SDK version:
+
+```sh
+mkdir -p .ember/v0.2.0
+curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.2.0/libedge_core-linux-amd64.a \
+  -o .ember/v0.2.0/libedge_core.a
+export CGO_ENABLED=1
+export CGO_LDFLAGS="-L$PWD/.ember/v0.2.0 ${CGO_LDFLAGS:-}"
+go build -tags ember_native ./...
+```
+
+The tag makes native sealing available; set `Runtime: ember.RuntimeNative` to select it.
+`ember.New` rejects that choice if native support was not built in. Other targets need their own matching archive.

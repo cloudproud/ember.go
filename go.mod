@@ -3,6 +3,7 @@ module github.com/cloudproud/ember.go
 go 1.25.0
 
 require (
+	github.com/tetratelabs/wazero v1.12.0
 	go.opentelemetry.io/otel v1.46.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.46.0
 	go.opentelemetry.io/otel/sdk v1.46.0
