@@ -1,0 +1,53 @@
+package ember
+
+/*
+#cgo LDFLAGS: -ledge_core
+#cgo linux LDFLAGS: -ldl -lm -lpthread
+#cgo darwin LDFLAGS: -framework Security -framework CoreFoundation -framework SystemConfiguration
+#include <stddef.h>
+
+void *ember_producer_new(const unsigned char *, size_t, const char *);
+int ember_producer_seal(const void *, const unsigned char *, size_t, unsigned char **, size_t *);
+void ember_producer_free(void *);
+void ember_bytes_free(unsigned char *, size_t);
+
+static inline void *service_producer(const unsigned char *registration, size_t len) {
+	return ember_producer_new(registration, len, "service");
+}
+*/
+import "C"
+
+import (
+	"io"
+	"unsafe"
+)
+
+// producer owns the registered node's edge-core handle. Only the shipper uses
+// it, until a 401 or Close. Rust borrows the Go buffers only during the calls.
+type producer struct{ ptr unsafe.Pointer }
+
+func newProducer(registration []byte) *producer {
+	ptr := C.service_producer((*C.uchar)(unsafe.SliceData(registration)), C.size_t(len(registration)))
+	if ptr == nil {
+		return nil
+	}
+	return &producer{ptr}
+}
+
+func (p *producer) close() {
+	C.ember_producer_free(p.ptr)
+	p.ptr = nil
+}
+
+// seal writes a SealedBatch, never the local CaptureBatch. Write does not
+// retain its argument, so compression can read directly from Rust's allocation.
+func (p *producer) seal(raw []byte, w io.Writer) bool {
+	var out *C.uchar
+	var n C.size_t
+	if C.ember_producer_seal(p.ptr, (*C.uchar)(unsafe.SliceData(raw)), C.size_t(len(raw)), &out, &n) != 1 {
+		return false
+	}
+	defer C.ember_bytes_free(out, n)
+	_, err := w.Write(unsafe.Slice((*byte)(out), n))
+	return err == nil
+}
