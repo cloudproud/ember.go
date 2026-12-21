@@ -6,23 +6,21 @@ telemetry, not requests.
 
 ## Install
 
-Use Go 1.25 or newer, cgo, a C compiler and Git access to this private repository. For HTTPS access with an
-authenticated GitHub CLI, run `gh auth setup-git` if Git is not already configured.
-
-From the service's Go module on Linux x86-64 with glibc:
+Use Go 1.25 or newer, cgo and a C compiler. From the service's Go module on Linux x86-64 with glibc,
+install the module and download its matching static library:
 
 ```sh
-export GOPRIVATE="github.com/cloudproud/ember.go${GOPRIVATE:+,$GOPRIVATE}"
 go get github.com/cloudproud/ember.go@v0.1.0
 mkdir -p .ember/v0.1.0
-gh release download v0.1.0 -R cloudproud/ember.go -p libedge_core-linux-amd64.a -O .ember/v0.1.0/libedge_core.a
+curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.1.0/libedge_core-linux-amd64.a \
+  -o .ember/v0.1.0/libedge_core.a
 export CGO_ENABLED=1
 export CGO_LDFLAGS="-L$PWD/.ember/v0.1.0 ${CGO_LDFLAGS:-}"
 ```
 
 Keep the cgo settings in your build environment. The archive is linked into the executable, not needed at runtime.
-Always use the archive from the same release as the Go module. On other targets, build `edge-core` with the
-`native` profile in the matching Ember source checkout and point `CGO_LDFLAGS` at its output directory.
+When upgrading, update the module and archive together. Other targets require a matching `libedge_core.a`
+built for that platform.
 
 ## Capture requests
 
