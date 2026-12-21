@@ -17,6 +17,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -59,6 +60,15 @@ type Config struct {
 	// logged. Without Key the client forwards nothing; it only records (see
 	// Recorder).
 	Key Key
+	// APIURL, if set, replaces the Key's platform URL for the registration
+	// and every edge request, such as https://edge.example.com; the
+	// credential and the rest of the Key stay the same. It follows the rules
+	// of the Key's URL: http or https with a host, no user information, query
+	// or fragment, and HTTPS outside loopback unless
+	// EMBER_ALLOW_INSECURE_HTTP=1. When it is empty after trimming, New reads
+	// the environment variable EMBER_API_URL; when that is empty too, the
+	// Key's URL applies. Ignored without Key.
+	APIURL string
 	// InstanceName is what operators call this instance on the platform
 	// (ADR 0009): 1-256 bytes of UTF-8 without control characters. It is a
 	// label, not an identity, and need not be unique; the platform assigns
@@ -179,6 +189,17 @@ func New(_ context.Context, cfg Config) (*Client, error) {
 	}
 	platformURL := cfg.Key.platformURL
 	if platformURL != nil {
+		apiURL := strings.TrimSpace(cfg.APIURL)
+		if apiURL == "" {
+			apiURL = strings.TrimSpace(os.Getenv("EMBER_API_URL"))
+		}
+		if apiURL != "" {
+			u, err := parsePlatformURL(apiURL)
+			if err != nil {
+				return nil, fmt.Errorf("ember: API URL %q: %w", apiURL, err)
+			}
+			platformURL = u
+		}
 		if platformURL.Scheme != "https" && os.Getenv("EMBER_ALLOW_INSECURE_HTTP") != "1" {
 			addr, err := netip.ParseAddr(platformURL.Hostname())
 			if err != nil || !addr.IsLoopback() {

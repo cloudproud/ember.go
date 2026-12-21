@@ -141,20 +141,9 @@ func keyFromMessage(m *emberpb.ConnectionKey) (Key, error) {
 	if m.PlatformUrl == "" {
 		return Key{}, errors.New("no platform URL")
 	}
-	u, err := url.Parse(m.PlatformUrl)
-	switch {
-	case err != nil:
-		return Key{}, errors.New("platform URL does not parse")
-	case u.Scheme != "http" && u.Scheme != "https":
-		return Key{}, errors.New("platform URL is not http or https")
-	case u.Host == "":
-		return Key{}, errors.New("platform URL has no host")
-	case u.User != nil:
-		return Key{}, errors.New("platform URL has user information")
-	case u.RawQuery != "" || u.ForceQuery:
-		return Key{}, errors.New("platform URL has a query")
-	case u.Fragment != "" || strings.Contains(m.PlatformUrl, "#"):
-		return Key{}, errors.New("platform URL has a fragment")
+	u, err := parsePlatformURL(m.PlatformUrl)
+	if err != nil {
+		return Key{}, err
 	}
 	k.platformURL = u
 
@@ -258,6 +247,28 @@ func (k Key) String() string {
 // Format prints String for every verb, so that printing a Config or a Key
 // never shows key bytes or the token function.
 func (k Key) Format(f fmt.State, _ rune) { io.WriteString(f, k.String()) }
+
+// parsePlatformURL validates the base URL of the platform's edge API, from a
+// connection key or Config.APIURL: http or https with a host, and no user
+// information, query or fragment.
+func parsePlatformURL(s string) (*url.URL, error) {
+	u, err := url.Parse(s)
+	switch {
+	case err != nil:
+		return nil, errors.New("platform URL does not parse")
+	case u.Scheme != "http" && u.Scheme != "https":
+		return nil, errors.New("platform URL is not http or https")
+	case u.Host == "":
+		return nil, errors.New("platform URL has no host")
+	case u.User != nil:
+		return nil, errors.New("platform URL has user information")
+	case u.RawQuery != "" || u.ForceQuery:
+		return nil, errors.New("platform URL has a query")
+	case u.Fragment != "" || strings.Contains(s, "#"):
+		return nil, errors.New("platform URL has a fragment")
+	}
+	return u, nil
+}
 
 // LogValue logs String only.
 func (k Key) LogValue() slog.Value { return slog.StringValue(k.String()) }

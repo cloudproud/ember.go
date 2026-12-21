@@ -51,6 +51,9 @@ func main() {
 ```
 
 To export spans, pass `client.TraceClient()` to `otlptrace.New` and put the server span around the middleware.
+To reach the edge API at another URL than the key's, set `ember.Config.APIURL` (for example `https://edge.example.com`)
+or the environment variable `EMBER_API_URL`; the configured value wins. It follows the same rules as the key's URL
+(HTTPS outside loopback unless `EMBER_ALLOW_INSECURE_HTTP=1`), and `ember.New` refuses an invalid one.
 `client.Stats()` reports queued items sent or dropped. Leave `Config.Recorder` unset in production: it writes raw events.
 
 With a disposable service and a private key file, `EMBER_SERVICE=shop EMBER_KEY_FILE=/etc/ember/shop.key go run ./cmd/smoke`
