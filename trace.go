@@ -13,12 +13,14 @@ import (
 // its resource and scope before sending it. Wire it into the official exporter:
 //
 //	exporter, err := otlptrace.New(ctx, client.TraceClient())
-//	provider := sdktrace.NewTracerProvider(sdktrace.WithBatcher(exporter))
+//	provider := sdktrace.NewTracerProvider(sdktrace.WithBatcher(exporter), sdktrace.WithSampler(sdktrace.AlwaysSample()))
 //
 // An upload never waits on the platform. Uploads over 1 MiB encoded or 4096
 // spans are dropped and counted. Keep the batch processor near its default size.
 // Wrap Middleware in the server span (otelhttp or your own), so the HTTP event
-// carries that span's ids, which join it to the span on the platform.
+// carries that span's ids, which join it to the span on the platform, and the
+// span gets the matched route. Instrument the service's database and HTTP
+// clients too: the platform learns which calls a request makes from their spans.
 func (c *Client) TraceClient() otlptrace.Client { return traceClient{c} }
 
 type traceClient struct{ c *Client }

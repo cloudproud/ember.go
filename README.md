@@ -50,7 +50,26 @@ func main() {
 }
 ```
 
-To export spans, pass `client.TraceClient()` to `otlptrace.New` and put the server span around the middleware.
+To export spans, pass `client.TraceClient()` to `otlptrace.New` and put the server span around the middleware:
+
+```go
+exporter, err := otlptrace.New(ctx, client.TraceClient())
+if err != nil {
+    log.Fatal(err)
+}
+provider := sdktrace.NewTracerProvider(sdktrace.WithBatcher(exporter), sdktrace.WithSampler(sdktrace.AlwaysSample()))
+defer provider.Shutdown(ctx)
+otel.SetTracerProvider(provider)
+otel.SetTextMapPropagator(propagation.TraceContext{})
+
+handler := otelhttp.NewHandler(client.Middleware(http.DefaultServeMux), "server")
+```
+
+Keep `AlwaysSample`: the default sampler lets a caller turn off a request's trace with its `traceparent` header.
+The middleware adds the matched route to the server span; Ember ignores traces without one. Ember also learns which
+calls each request makes, from the spans of your database and HTTP clients. Use `otelhttp.NewTransport` for HTTP
+clients, and a `database/sql` wrapper such as [otelsql](https://github.com/XSAM/otelsql) that sets `db.system.name` and
+`db.operation.name` (`SELECT`, `INSERT`, …). Pass the request's context to every call, or its span leaves the trace.
 To reach the edge API at another URL than the key's, set `ember.Config.APIURL` (for example `https://edge.example.com`)
 or the environment variable `EMBER_API_URL`; the configured value wins. It follows the same rules as the key's URL
 (HTTPS outside loopback unless `EMBER_ALLOW_INSECURE_HTTP=1`), and `ember.New` refuses an invalid one.

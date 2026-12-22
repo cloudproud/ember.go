@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/cloudproud/ember.go/emberpb"
@@ -33,7 +34,9 @@ const httpSource = "http"
 // docs/contract.md, "HTTP mapping", specifies, with the values of Authorization
 // and Cookie headers replaced by their length. Wrap Middleware in the server
 // span (otelhttp or your own tracing middleware): the event carries that span's
-// trace and span ids, which join it to the span TraceClient exports. Handlers
+// trace and span ids, which join it to the span TraceClient exports, and the
+// span gets the matched route as http.route, which the server span's creator
+// cannot know and the platform needs to analyze the trace. Handlers
 // call SetPrincipal with the principal they authenticated, and SetActor with
 // the actor when Config.Actor cannot read it from the request.
 func (c *Client) Middleware(next http.Handler) http.Handler {
@@ -66,58 +69,67 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 		if _, ok := w.(http.Flusher); ok {
 			rw = flushRecorder{rec}
 		}
+		returned := false
+		// Deferred, so a panicking handler's request is captured too; the panic continues.
+		defer func() {
+			status := rec.status
+			if status == 0 {
+				status = http.StatusOK
+				if !returned {
+					status = http.StatusInternalServerError
+				}
+			}
+			route := routeFromPattern(r2.Pattern)
+			operation := strings.TrimSuffix(route, "{$}")
+			if route == "" {
+				operation = validUTF8(r.URL.Path)
+			} else {
+				trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("http.route", operation))
+			}
+			parts := [...]emberpb.Part{
+				{Name: "path", Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: pathParams(route, r2)},
+				{Name: "query", Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: query},
+				{Name: "header", SourceWide: true, Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: headers},
+				{Name: "body", Encoding: bodyEncoding(r.Header.Get("Content-Type"))},
+				{Name: "response", Origin: emberpb.Origin_ORIGIN_SERVICE, Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: []*emberpb.KeyValue{
+					{Key: "status", Value: strconv.Itoa(status)},
+					{Key: "size", Value: strconv.FormatInt(rec.size, 10)},
+				}},
+			}
+			if body != nil {
+				limit := c.cfg.MaxBodyBytes
+				size := max(body.size(), r.ContentLength)
+				parts[3].Size = uint64(size)
+				parts[3].Truncated = size > int64(limit)
+				parts[3].Data = body.prefix[:min(len(body.prefix), limit)]
+			}
+			var principal string
+			if p := state.principal.Load(); p != nil {
+				principal = validUTF8(*p)
+			}
+			if a := state.actor.Load(); a != nil {
+				actor = *a
+			} else if c.cfg.Actor.fn != nil {
+				actor = c.cfg.Actor.fn(r2)
+			}
+			c.capture(&emberpb.Event{
+				Id:           validUTF8(id),
+				Ts:           start.UnixMilli(),
+				TraceId:      traceID,
+				SpanId:       spanID,
+				TraceSampled: sampled,
+				Source:       httpSource,
+				Operation:    strings.ToUpper(validUTF8(r.Method)) + " " + operation,
+				// The service had no handler: the method is not allowed, or no route matched.
+				Unmatched:     status == http.StatusMethodNotAllowed || (status == http.StatusNotFound && route == ""),
+				Parts:         []*emberpb.Part{&parts[0], &parts[1], &parts[2], &parts[3], &parts[4]},
+				ClientAddress: client,
+				Principal:     principal,
+				Actor:         capActor(actor),
+			})
+		}()
 		next.ServeHTTP(rw, r2)
-
-		status := rec.status
-		if status == 0 {
-			status = http.StatusOK
-		}
-		route := routeFromPattern(r2.Pattern)
-		operation := strings.TrimSuffix(route, "{$}")
-		if route == "" {
-			operation = validUTF8(r.URL.Path)
-		}
-		parts := [...]emberpb.Part{
-			{Name: "path", Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: pathParams(route, r2)},
-			{Name: "query", Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: query},
-			{Name: "header", SourceWide: true, Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: headers},
-			{Name: "body", Encoding: bodyEncoding(r.Header.Get("Content-Type"))},
-			{Name: "response", Origin: emberpb.Origin_ORIGIN_SERVICE, Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: []*emberpb.KeyValue{
-				{Key: "status", Value: strconv.Itoa(status)},
-				{Key: "size", Value: strconv.FormatInt(rec.size, 10)},
-			}},
-		}
-		if body != nil {
-			limit := c.cfg.MaxBodyBytes
-			size := max(body.size(), r.ContentLength)
-			parts[3].Size = uint64(size)
-			parts[3].Truncated = size > int64(limit)
-			parts[3].Data = body.prefix[:min(len(body.prefix), limit)]
-		}
-		var principal string
-		if p := state.principal.Load(); p != nil {
-			principal = validUTF8(*p)
-		}
-		if a := state.actor.Load(); a != nil {
-			actor = *a
-		} else if c.cfg.Actor.fn != nil {
-			actor = c.cfg.Actor.fn(r2)
-		}
-		c.capture(&emberpb.Event{
-			Id:           validUTF8(id),
-			Ts:           start.UnixMilli(),
-			TraceId:      traceID,
-			SpanId:       spanID,
-			TraceSampled: sampled,
-			Source:       httpSource,
-			Operation:    strings.ToUpper(validUTF8(r.Method)) + " " + operation,
-			// The service had no handler: the method is not allowed, or no route matched.
-			Unmatched:     status == http.StatusMethodNotAllowed || (status == http.StatusNotFound && route == ""),
-			Parts:         []*emberpb.Part{&parts[0], &parts[1], &parts[2], &parts[3], &parts[4]},
-			ClientAddress: client,
-			Principal:     principal,
-			Actor:         capActor(actor),
-		})
+		returned = true
 	})
 }
 
@@ -159,7 +171,7 @@ func bodyEncoding(contentType string) emberpb.Encoding {
 // the trace of a valid W3C traceparent header, whose span is the caller's and
 // so not reported.
 func traceContext(r *http.Request) (traceID, spanID string, sampled bool) {
-	if sc := trace.SpanContextFromContext(r.Context()); sc.IsValid() {
+	if sc := trace.SpanContextFromContext(r.Context()); sc.IsValid() && !sc.IsRemote() {
 		return sc.TraceID().String(), sc.SpanID().String(), sc.IsSampled()
 	}
 	traceID, sampled = traceParent(r.Header.Get("Traceparent"))
