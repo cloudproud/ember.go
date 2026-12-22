@@ -70,6 +70,16 @@ The middleware adds the matched route to the server span; Ember ignores traces w
 calls each request makes, from the spans of your database and HTTP clients. Use `otelhttp.NewTransport` for HTTP
 clients, and a `database/sql` wrapper such as [otelsql](https://github.com/XSAM/otelsql) that sets `db.system.name` and
 `db.operation.name` (`SELECT`, `INSERT`, …). Pass the request's context to every call, or its span leaves the trace.
+
+Name background work to have Ember learn it as well: start a consumer or internal root span with a static
+`ember.job`, never an id or an argument, in at most 128 of `A-Za-z0-9_./{}:*$[]-`:
+
+```go
+ctx, span := otel.Tracer("worker").Start(ctx, "job", trace.WithSpanKind(trace.SpanKindConsumer),
+    trace.WithAttributes(attribute.String("ember.job", "orders.close")))
+defer span.End()
+```
+
 To reach the edge API at another URL than the key's, set `ember.Config.APIURL` (for example `https://edge.example.com`)
 or the environment variable `EMBER_API_URL`; the configured value wins. It follows the same rules as the key's URL
 (HTTPS outside loopback unless `EMBER_ALLOW_INSECURE_HTTP=1`), and `ember.New` refuses an invalid one.
