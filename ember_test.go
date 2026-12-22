@@ -3,10 +3,8 @@ package ember
 import (
 	"bytes"
 	"context"
-	"crypto/ed25519"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 
@@ -19,7 +17,7 @@ import (
 // The platform drops a trace whose server span has no route, and its creator
 // (otelhttp) starts it before the mux matches one.
 func TestMiddlewarePutsTheMatchedRouteOnTheServerSpan(t *testing.T) {
-	c, err := New(context.Background(), Config{Service: "shop", Key: testKey(t)})
+	c, err := New(context.Background(), Config{Service: "shop", Key: testKey("https://key.example.com")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +51,7 @@ func TestMiddlewarePutsTheMatchedRouteOnTheServerSpan(t *testing.T) {
 
 func TestMiddlewareCapturesAPanickingRequestAndLetsThePanicContinue(t *testing.T) {
 	var raw bytes.Buffer
-	c, err := New(context.Background(), Config{Service: "shop", Key: testKey(t), Recorder: &raw})
+	c, err := New(context.Background(), Config{Service: "shop", Key: testKey("https://key.example.com"), Recorder: &raw})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,18 +81,6 @@ func TestMiddlewareCapturesAPanickingRequestAndLetsThePanicContinue(t *testing.T
 	}
 }
 
-func testKey(t *testing.T) Key {
-	t.Helper()
-	_, priv, err := ed25519.GenerateKey(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return Key{
-		platformURL: &url.URL{Scheme: "https", Host: "key.example.com"},
-		enrollment:  enrollment{credential: "00000000-0000-0000-0000-000000000001", key: priv},
-	}
-}
-
 func TestAPIURL(t *testing.T) {
 	for _, tc := range []struct {
 		name, apiURL, env, want string
@@ -114,7 +100,7 @@ func TestAPIURL(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("EMBER_API_URL", tc.env)
 			t.Setenv("EMBER_ALLOW_INSECURE_HTTP", "")
-			c, err := New(context.Background(), Config{Service: "shop", Key: testKey(t), APIURL: tc.apiURL})
+			c, err := New(context.Background(), Config{Service: "shop", Key: testKey("https://key.example.com"), APIURL: tc.apiURL})
 			if tc.want == "" {
 				if err == nil {
 					c.Close(context.Background())
