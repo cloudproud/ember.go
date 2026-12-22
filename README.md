@@ -9,7 +9,7 @@ telemetry, not requests.
 From your service's module with Go 1.25 or newer:
 
 ```sh
-go get github.com/cloudproud/ember.go@v0.2.0
+go get github.com/cloudproud/ember.go@v0.3.0
 ```
 
 The SDK embeds the sealing module and runs it with [wazero](https://wazero.io/). No cgo, C compiler, Rust
@@ -110,11 +110,11 @@ not on the request path. Sealing failures drop the batch; no runtime sends unsea
 On Linux x86-64 with glibc and a C compiler, download the archive for the installed SDK version:
 
 ```sh
-mkdir -p .ember/v0.2.0
-curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.2.0/libedge_core-linux-amd64.a \
-  -o .ember/v0.2.0/libedge_core.a
+mkdir -p .ember/v0.3.0
+curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.3.0/libedge_core-linux-amd64.a \
+  -o .ember/v0.3.0/libedge_core.a
 export CGO_ENABLED=1
-export CGO_LDFLAGS="-L$PWD/.ember/v0.2.0 ${CGO_LDFLAGS:-}"
+export CGO_LDFLAGS="-L$PWD/.ember/v0.3.0 ${CGO_LDFLAGS:-}"
 go build -tags ember_native ./...
 ```
 
