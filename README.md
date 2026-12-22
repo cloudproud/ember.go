@@ -120,3 +120,22 @@ go build -tags ember_native ./...
 
 The tag makes native sealing available; set `Runtime: ember.RuntimeNative` to select it.
 `ember.New` rejects that choice if native support was not built in. Other targets need their own matching archive.
+
+## Development
+
+Use Go, GNU Make, curl, tar and sha256sum on Linux:
+
+```sh
+make lint test           # both WebAssembly engines, without cgo
+make lint-all test-all   # also native sealing; needs a C compiler and glibc
+make check-gen           # compares emberpb/ with the pinned protos; needs protoc 36.2
+```
+
+`make runtime` runs automatically. It verifies the [Ember runtime](https://github.com/cloudproud/ember.runtime/releases)
+assets pinned by `runtime.version` and `runtime.sha256` and installs them in `data/runtime/`. To update, run
+`make runtime-update VERSION=vX.Y.Z` with Cosign installed, then `make refresh gen`, and commit the pins,
+`edge_core.wasm` and `emberpb/` together. Set `RUNTIME_SOURCE` to the absolute path of a local release directory to
+use its files instead of downloading them.
+
+Pull requests test the default build. Pushes to `main` and version tags also test native sealing. Pushing a `vX.Y.Z`
+tag creates the GitHub release with the native archive and `SHA256SUMS` once the tests pass.

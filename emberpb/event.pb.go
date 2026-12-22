@@ -84,7 +84,7 @@ const (
 	Encoding_ENCODING_FORM Encoding = 3
 	// multipart/*: not decoded; format `multipart`.
 	Encoding_ENCODING_MULTIPART Encoding = 4
-	// One SQL statement in MariaDB's and MySQL's dialect as the server received it: literals become the statement's
+	// One SQL statement in MariaDB's dialect as the server received it: literals become the statement's
 	// fields, its template a field of its own, and an event without an operation takes the statement's verb and table
 	// (docs/contract.md, "SQL encoding").
 	Encoding_ENCODING_MYSQL Encoding = 5
@@ -470,7 +470,7 @@ func (x *Process) GetPpid() uint32 {
 
 type Connection struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The id the server gave the connection (MariaDB's and MySQL's connection id, `CONNECTION_ID()`; PostgreSQL's
+	// The id the server gave the connection (MariaDB's connection id, `CONNECTION_ID()`; PostgreSQL's
 	// backend process id, `pg_backend_pid()`); 0 when unknown.
 	ServerId      uint64 `protobuf:"varint,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
 	unknownFields protoimpl.UnknownFields

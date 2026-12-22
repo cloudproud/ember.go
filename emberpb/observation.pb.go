@@ -614,10 +614,13 @@ func (x *ObservedFacts) GetLine() uint32 {
 // The local spans of one invocation as closed roles.
 type TraceTree struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Children of the implicit server root in parent-before-child order; at most 127.
+	// Children of the implicit root (a server span or a background job) in parent-before-child order; at most 127.
 	Nodes []*TraceNode `protobuf:"bytes,1,rep,name=nodes,proto3" json:"nodes,omitempty"`
 	// Root then children in node order; empty when the timings did not match the tree.
-	Timings       []*SpanTiming `protobuf:"bytes,2,rep,name=timings,proto3" json:"timings,omitempty"`
+	Timings []*SpanTiming `protobuf:"bytes,2,rep,name=timings,proto3" json:"timings,omitempty"`
+	// A cut tree: how many spans `nodes` leaves out, by role (every keyed internal role as `internal`), ascending.
+	// Their roles and links are in the observation's containers all the same.
+	Dropped       []*ObservedKey `protobuf:"bytes,3,rep,name=dropped,proto3" json:"dropped,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -666,9 +669,16 @@ func (x *TraceTree) GetTimings() []*SpanTiming {
 	return nil
 }
 
+func (x *TraceTree) GetDropped() []*ObservedKey {
+	if x != nil {
+		return x.Dropped
+	}
+	return nil
+}
+
 type TraceNode struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Parent        uint32                 `protobuf:"varint,1,opt,name=parent,proto3" json:"parent,omitempty"` // 0 is the server; other indices refer to earlier nodes numbered from 1
+	Parent        uint32                 `protobuf:"varint,1,opt,name=parent,proto3" json:"parent,omitempty"` // 0 is the root; other indices refer to earlier nodes numbered from 1
 	Role          string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`      // closed class or internal:<tenant-keyed digest>
 	Status        uint32                 `protobuf:"varint,3,opt,name=status,proto3" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -728,8 +738,9 @@ func (x *TraceNode) GetStatus() uint32 {
 
 // One OTLP span reduced to the redacted span form (ADR 0020, point 3; docs/contract.md, "Redacted spans"): ids,
 // parent, kind, flags, times, status code, HTTP method, route, client selectors and `service.name` stay readable;
-// the span name, every other attribute value, span events, link attributes and resource attributes are keyed hashes
-// under `hash_key_id`. `detect::otlp::redact` produces it, and the projection reads only this form.
+// so do validated response measurements and an INTERNAL span's normalized name. Every other name and value is a keyed
+// hash under `hash_key_id`, attribute values with their traits. `detect::otlp::redact` produces it, and the projection
+// reads only this form.
 type RedactedSpan struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Redacted span schema; currently 1.
@@ -771,7 +782,10 @@ type RedactedSpan struct {
 	PeerHash string `protobuf:"bytes,23,opt,name=peer_hash,json=peerHash,proto3" json:"peer_hash,omitempty"`
 	// A CLIENT span naming its database (`db.namespace`, else `db.name`): the name keyed under `#database`; empty
 	// otherwise.
-	DatabaseHash  string `protobuf:"bytes,24,opt,name=database_hash,json=databaseHash,proto3" json:"database_hash,omitempty"`
+	DatabaseHash string `protobuf:"bytes,24,opt,name=database_hash,json=databaseHash,proto3" json:"database_hash,omitempty"`
+	// An INTERNAL span's name with identifier-like words replaced by placeholders, when it is 1-128 of
+	// [A-Za-z0-9_./{}:*$[]() -] without `://`; empty otherwise. For people: detection reads `name_hash`.
+	Name          string `protobuf:"bytes,25,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -974,15 +988,31 @@ func (x *RedactedSpan) GetDatabaseHash() string {
 	return ""
 }
 
-// An attribute: readable key and either a readable value (`http.route`, `http.request.method`, `http.method`, the
-// client selectors `db.system.name`, `db.system`, `db.operation.name`, `db.operation`, `rpc.system.name` and
-// `rpc.system` of a span, and `service.name` of a resource, when NUL-free strings of at most 256 bytes) or a keyed hash of
-// the value (the string, or the protojson of any other value).
+func (x *RedactedSpan) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+// An attribute: readable key and either a readable `value` (docs/contract.md, "Redacted spans": the route, the method,
+// the client selectors, `ember.job` and validated response measurements of a span, `service.name` of a resource) or a
+// keyed `hash` of the value (the string, or the protojson of any other value) with its traits. An attribute whose key
+// names a secret has neither: only `sensitive`, its type and its length.
 type RedactedAttribute struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
-	Value         *string                `protobuf:"bytes,2,opt,name=value,proto3,oneof" json:"value,omitempty"`
-	Hash          string                 `protobuf:"bytes,3,opt,name=hash,proto3" json:"hash,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Key   string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Value *string                `protobuf:"bytes,2,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	Hash  string                 `protobuf:"bytes,3,opt,name=hash,proto3" json:"hash,omitempty"`
+	// Traits of a value that is not readable. UNSPECIFIED for bytes, and when the producer sends no traits.
+	ValueType ValueType `protobuf:"varint,4,opt,name=value_type,json=valueType,proto3,enum=ember.v1.ValueType" json:"value_type,omitempty"`
+	Sensitive bool      `protobuf:"varint,5,opt,name=sensitive,proto3" json:"sensitive,omitempty"`
+	// A scalar: the length in characters of its canonical text.
+	Length uint64 `protobuf:"varint,6,opt,name=length,proto3" json:"length,omitempty"`
+	// A non-secret scalar: the shape of its canonical text.
+	Shape string `protobuf:"bytes,7,opt,name=shape,proto3" json:"shape,omitempty"`
+	// A non-secret scalar with a numeric reading.
+	Number        *NumberBucket `protobuf:"bytes,8,opt,name=number,proto3" json:"number,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1036,6 +1066,41 @@ func (x *RedactedAttribute) GetHash() string {
 		return x.Hash
 	}
 	return ""
+}
+
+func (x *RedactedAttribute) GetValueType() ValueType {
+	if x != nil {
+		return x.ValueType
+	}
+	return ValueType_VALUE_TYPE_UNSPECIFIED
+}
+
+func (x *RedactedAttribute) GetSensitive() bool {
+	if x != nil {
+		return x.Sensitive
+	}
+	return false
+}
+
+func (x *RedactedAttribute) GetLength() uint64 {
+	if x != nil {
+		return x.Length
+	}
+	return 0
+}
+
+func (x *RedactedAttribute) GetShape() string {
+	if x != nil {
+		return x.Shape
+	}
+	return ""
+}
+
+func (x *RedactedAttribute) GetNumber() *NumberBucket {
+	if x != nil {
+		return x.Number
+	}
+	return nil
 }
 
 type RedactedEvent struct {
@@ -1251,14 +1316,15 @@ const file_ember_v1_observation_proto_rawDesc = "" +
 	"\aoutcome\x18\x02 \x01(\x0e2\x17.ember.v1.EffectOutcomeR\aoutcome\x12\x1a\n" +
 	"\bpriority\x18\x03 \x01(\rR\bpriority\x12\x1b\n" +
 	"\tsite_hash\x18\x04 \x01(\tR\bsiteHash\x12\x12\n" +
-	"\x04line\x18\x05 \x01(\rR\x04line\"f\n" +
+	"\x04line\x18\x05 \x01(\rR\x04line\"\x97\x01\n" +
 	"\tTraceTree\x12)\n" +
 	"\x05nodes\x18\x01 \x03(\v2\x13.ember.v1.TraceNodeR\x05nodes\x12.\n" +
-	"\atimings\x18\x02 \x03(\v2\x14.ember.v1.SpanTimingR\atimings\"O\n" +
+	"\atimings\x18\x02 \x03(\v2\x14.ember.v1.SpanTimingR\atimings\x12/\n" +
+	"\adropped\x18\x03 \x03(\v2\x15.ember.v1.ObservedKeyR\adropped\"O\n" +
 	"\tTraceNode\x12\x16\n" +
 	"\x06parent\x18\x01 \x01(\rR\x06parent\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\rR\x06status\"\xac\a\n" +
+	"\x06status\x18\x03 \x01(\rR\x06status\"\xc0\a\n" +
 	"\fRedactedSpan\x12\x16\n" +
 	"\x06schema\x18\x01 \x01(\rR\x06schema\x12\x1e\n" +
 	"\vhash_key_id\x18\x02 \x01(\tR\thashKeyId\x12\x19\n" +
@@ -1287,11 +1353,18 @@ const file_ember_v1_observation_proto_rawDesc = "" +
 	"\x14dropped_events_count\x18\x15 \x01(\rR\x12droppedEventsCount\x12.\n" +
 	"\x13dropped_links_count\x18\x16 \x01(\rR\x11droppedLinksCount\x12\x1b\n" +
 	"\tpeer_hash\x18\x17 \x01(\tR\bpeerHash\x12#\n" +
-	"\rdatabase_hash\x18\x18 \x01(\tR\fdatabaseHash\"^\n" +
+	"\rdatabase_hash\x18\x18 \x01(\tR\fdatabaseHash\x12\x12\n" +
+	"\x04name\x18\x19 \x01(\tR\x04name\"\x8e\x02\n" +
 	"\x11RedactedAttribute\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x19\n" +
 	"\x05value\x18\x02 \x01(\tH\x00R\x05value\x88\x01\x01\x12\x12\n" +
-	"\x04hash\x18\x03 \x01(\tR\x04hashB\b\n" +
+	"\x04hash\x18\x03 \x01(\tR\x04hash\x122\n" +
+	"\n" +
+	"value_type\x18\x04 \x01(\x0e2\x13.ember.v1.ValueTypeR\tvalueType\x12\x1c\n" +
+	"\tsensitive\x18\x05 \x01(\bR\tsensitive\x12\x16\n" +
+	"\x06length\x18\x06 \x01(\x04R\x06length\x12\x14\n" +
+	"\x05shape\x18\a \x01(\tR\x05shape\x12.\n" +
+	"\x06number\x18\b \x01(\v2\x16.ember.v1.NumberBucketR\x06numberB\b\n" +
 	"\x06_value\"\xc9\x01\n" +
 	"\rRedactedEvent\x12$\n" +
 	"\x0etime_unix_nano\x18\x01 \x01(\x06R\ftimeUnixNano\x12\x1b\n" +
@@ -1356,17 +1429,20 @@ var file_ember_v1_observation_proto_depIdxs = []int32{
 	15, // 10: ember.v1.ObservedFacts.outcome:type_name -> ember.v1.EffectOutcome
 	7,  // 11: ember.v1.TraceTree.nodes:type_name -> ember.v1.TraceNode
 	16, // 12: ember.v1.TraceTree.timings:type_name -> ember.v1.SpanTiming
-	9,  // 13: ember.v1.RedactedSpan.attributes:type_name -> ember.v1.RedactedAttribute
-	10, // 14: ember.v1.RedactedSpan.events:type_name -> ember.v1.RedactedEvent
-	11, // 15: ember.v1.RedactedSpan.links:type_name -> ember.v1.RedactedLink
-	9,  // 16: ember.v1.RedactedSpan.resource:type_name -> ember.v1.RedactedAttribute
-	9,  // 17: ember.v1.RedactedEvent.attributes:type_name -> ember.v1.RedactedAttribute
-	9,  // 18: ember.v1.RedactedLink.attributes:type_name -> ember.v1.RedactedAttribute
-	19, // [19:19] is the sub-list for method output_type
-	19, // [19:19] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	4,  // 13: ember.v1.TraceTree.dropped:type_name -> ember.v1.ObservedKey
+	9,  // 14: ember.v1.RedactedSpan.attributes:type_name -> ember.v1.RedactedAttribute
+	10, // 15: ember.v1.RedactedSpan.events:type_name -> ember.v1.RedactedEvent
+	11, // 16: ember.v1.RedactedSpan.links:type_name -> ember.v1.RedactedLink
+	9,  // 17: ember.v1.RedactedSpan.resource:type_name -> ember.v1.RedactedAttribute
+	12, // 18: ember.v1.RedactedAttribute.value_type:type_name -> ember.v1.ValueType
+	13, // 19: ember.v1.RedactedAttribute.number:type_name -> ember.v1.NumberBucket
+	9,  // 20: ember.v1.RedactedEvent.attributes:type_name -> ember.v1.RedactedAttribute
+	9,  // 21: ember.v1.RedactedLink.attributes:type_name -> ember.v1.RedactedAttribute
+	22, // [22:22] is the sub-list for method output_type
+	22, // [22:22] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_ember_v1_observation_proto_init() }

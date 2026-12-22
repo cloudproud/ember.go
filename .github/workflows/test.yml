@@ -1,0 +1,42 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install the protoc that generated emberpb
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSLo protoc.zip https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protoc-36.2-linux-x86_64.zip
+          echo '121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278  protoc.zip' | sha256sum --check
+          unzip -q protoc.zip -d protoc
+          echo "$PWD/protoc/bin" >> "$GITHUB_PATH"
+      - run: make check-gen ${{ github.event_name == 'pull_request' && 'lint test' || 'lint-all test-all' }}
+      - if: github.ref_type == 'tag'
+        run: make package
+      - if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: data/dist/*.a
+          if-no-files-found: error
+          compression-level: 0
