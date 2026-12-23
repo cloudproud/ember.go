@@ -9,6 +9,7 @@ package ember
 #include <stddef.h>
 
 void *ember_producer_new(const unsigned char *, size_t, const char *);
+int ember_producer_redact(void *, const unsigned char *, size_t);
 int ember_producer_seal(const void *, const unsigned char *, size_t, unsigned char **, size_t *);
 void ember_producer_free(void *);
 void ember_bytes_free(unsigned char *, size_t);
@@ -38,6 +39,10 @@ func newNativeProducer(registration []byte) producer {
 		return nil
 	}
 	return &nativeProducer{ptr}
+}
+
+func (p *nativeProducer) redact(settings []byte) bool {
+	return C.ember_producer_redact(p.ptr, (*C.uchar)(unsafe.SliceData(settings)), C.size_t(len(settings))) == 1
 }
 
 func (p *nativeProducer) close() {

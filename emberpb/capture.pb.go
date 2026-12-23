@@ -66,6 +66,61 @@ func (x *CaptureBatch) GetItems() []*Capture {
 	return nil
 }
 
+// An operator's redaction settings, handed to the local producer by its SDK. Never sent to Ember.
+type Redaction struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Rules separated by commas or whitespace (docs/contract.md, "Redaction").
+	Rules string `protobuf:"bytes,1,opt,name=rules,proto3" json:"rules,omitempty"`
+	// Secret. The operator's HMAC key for identities, 32-1024 bytes; empty: identities stay as they are.
+	IdentityKey   []byte `protobuf:"bytes,2,opt,name=identity_key,json=identityKey,proto3" json:"identity_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Redaction) Reset() {
+	*x = Redaction{}
+	mi := &file_ember_v1_capture_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Redaction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Redaction) ProtoMessage() {}
+
+func (x *Redaction) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_capture_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Redaction.ProtoReflect.Descriptor instead.
+func (*Redaction) Descriptor() ([]byte, []int) {
+	return file_ember_v1_capture_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *Redaction) GetRules() string {
+	if x != nil {
+		return x.Rules
+	}
+	return ""
+}
+
+func (x *Redaction) GetIdentityKey() []byte {
+	if x != nil {
+		return x.IdentityKey
+	}
+	return nil
+}
+
 type Capture struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Item:
@@ -80,7 +135,7 @@ type Capture struct {
 
 func (x *Capture) Reset() {
 	*x = Capture{}
-	mi := &file_ember_v1_capture_proto_msgTypes[1]
+	mi := &file_ember_v1_capture_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -92,7 +147,7 @@ func (x *Capture) String() string {
 func (*Capture) ProtoMessage() {}
 
 func (x *Capture) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_capture_proto_msgTypes[1]
+	mi := &file_ember_v1_capture_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -105,7 +160,7 @@ func (x *Capture) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Capture.ProtoReflect.Descriptor instead.
 func (*Capture) Descriptor() ([]byte, []int) {
-	return file_ember_v1_capture_proto_rawDescGZIP(), []int{1}
+	return file_ember_v1_capture_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Capture) GetItem() isCapture_Item {
@@ -186,7 +241,7 @@ type ConnectionBinding struct {
 
 func (x *ConnectionBinding) Reset() {
 	*x = ConnectionBinding{}
-	mi := &file_ember_v1_capture_proto_msgTypes[2]
+	mi := &file_ember_v1_capture_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -198,7 +253,7 @@ func (x *ConnectionBinding) String() string {
 func (*ConnectionBinding) ProtoMessage() {}
 
 func (x *ConnectionBinding) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_capture_proto_msgTypes[2]
+	mi := &file_ember_v1_capture_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -211,7 +266,7 @@ func (x *ConnectionBinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectionBinding.ProtoReflect.Descriptor instead.
 func (*ConnectionBinding) Descriptor() ([]byte, []int) {
-	return file_ember_v1_capture_proto_rawDescGZIP(), []int{2}
+	return file_ember_v1_capture_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ConnectionBinding) GetRequest() string {
@@ -263,7 +318,7 @@ type TraceExport struct {
 
 func (x *TraceExport) Reset() {
 	*x = TraceExport{}
-	mi := &file_ember_v1_capture_proto_msgTypes[3]
+	mi := &file_ember_v1_capture_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -275,7 +330,7 @@ func (x *TraceExport) String() string {
 func (*TraceExport) ProtoMessage() {}
 
 func (x *TraceExport) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_capture_proto_msgTypes[3]
+	mi := &file_ember_v1_capture_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -288,7 +343,7 @@ func (x *TraceExport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TraceExport.ProtoReflect.Descriptor instead.
 func (*TraceExport) Descriptor() ([]byte, []int) {
-	return file_ember_v1_capture_proto_rawDescGZIP(), []int{3}
+	return file_ember_v1_capture_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *TraceExport) GetOtlp() []byte {
@@ -332,7 +387,7 @@ type SealedBatch struct {
 
 func (x *SealedBatch) Reset() {
 	*x = SealedBatch{}
-	mi := &file_ember_v1_capture_proto_msgTypes[4]
+	mi := &file_ember_v1_capture_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -344,7 +399,7 @@ func (x *SealedBatch) String() string {
 func (*SealedBatch) ProtoMessage() {}
 
 func (x *SealedBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_capture_proto_msgTypes[4]
+	mi := &file_ember_v1_capture_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -357,7 +412,7 @@ func (x *SealedBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SealedBatch.ProtoReflect.Descriptor instead.
 func (*SealedBatch) Descriptor() ([]byte, []int) {
-	return file_ember_v1_capture_proto_rawDescGZIP(), []int{4}
+	return file_ember_v1_capture_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SealedBatch) GetNode() []byte {
@@ -444,7 +499,7 @@ type SealedEvent struct {
 
 func (x *SealedEvent) Reset() {
 	*x = SealedEvent{}
-	mi := &file_ember_v1_capture_proto_msgTypes[5]
+	mi := &file_ember_v1_capture_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -456,7 +511,7 @@ func (x *SealedEvent) String() string {
 func (*SealedEvent) ProtoMessage() {}
 
 func (x *SealedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_capture_proto_msgTypes[5]
+	mi := &file_ember_v1_capture_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -469,7 +524,7 @@ func (x *SealedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SealedEvent.ProtoReflect.Descriptor instead.
 func (*SealedEvent) Descriptor() ([]byte, []int) {
-	return file_ember_v1_capture_proto_rawDescGZIP(), []int{5}
+	return file_ember_v1_capture_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SealedEvent) GetOrdinal() uint32 {
@@ -527,7 +582,7 @@ type SealedSpan struct {
 
 func (x *SealedSpan) Reset() {
 	*x = SealedSpan{}
-	mi := &file_ember_v1_capture_proto_msgTypes[6]
+	mi := &file_ember_v1_capture_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -539,7 +594,7 @@ func (x *SealedSpan) String() string {
 func (*SealedSpan) ProtoMessage() {}
 
 func (x *SealedSpan) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_capture_proto_msgTypes[6]
+	mi := &file_ember_v1_capture_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -552,7 +607,7 @@ func (x *SealedSpan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SealedSpan.ProtoReflect.Descriptor instead.
 func (*SealedSpan) Descriptor() ([]byte, []int) {
-	return file_ember_v1_capture_proto_rawDescGZIP(), []int{6}
+	return file_ember_v1_capture_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SealedSpan) GetOrdinal() uint32 {
@@ -599,7 +654,7 @@ type RedactedResource struct {
 
 func (x *RedactedResource) Reset() {
 	*x = RedactedResource{}
-	mi := &file_ember_v1_capture_proto_msgTypes[7]
+	mi := &file_ember_v1_capture_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -611,7 +666,7 @@ func (x *RedactedResource) String() string {
 func (*RedactedResource) ProtoMessage() {}
 
 func (x *RedactedResource) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_capture_proto_msgTypes[7]
+	mi := &file_ember_v1_capture_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -624,7 +679,7 @@ func (x *RedactedResource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedactedResource.ProtoReflect.Descriptor instead.
 func (*RedactedResource) Descriptor() ([]byte, []int) {
-	return file_ember_v1_capture_proto_rawDescGZIP(), []int{7}
+	return file_ember_v1_capture_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RedactedResource) GetAttributes() []*RedactedAttribute {
@@ -645,7 +700,7 @@ type HashedBinding struct {
 
 func (x *HashedBinding) Reset() {
 	*x = HashedBinding{}
-	mi := &file_ember_v1_capture_proto_msgTypes[8]
+	mi := &file_ember_v1_capture_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -657,7 +712,7 @@ func (x *HashedBinding) String() string {
 func (*HashedBinding) ProtoMessage() {}
 
 func (x *HashedBinding) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_capture_proto_msgTypes[8]
+	mi := &file_ember_v1_capture_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -670,7 +725,7 @@ func (x *HashedBinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HashedBinding.ProtoReflect.Descriptor instead.
 func (*HashedBinding) Descriptor() ([]byte, []int) {
-	return file_ember_v1_capture_proto_rawDescGZIP(), []int{8}
+	return file_ember_v1_capture_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *HashedBinding) GetServer() string {
@@ -700,7 +755,10 @@ const file_ember_v1_capture_proto_rawDesc = "" +
 	"\n" +
 	"\x16ember/v1/capture.proto\x12\bember.v1\x1a\x14ember/v1/event.proto\x1a\x1aember/v1/observation.proto\"=\n" +
 	"\fCaptureBatch\x12'\n" +
-	"\x05items\x18\x01 \x03(\v2\x11.ember.v1.CaptureR\x05itemsJ\x04\b\x02\x10\x03\"\xa4\x01\n" +
+	"\x05items\x18\x01 \x03(\v2\x11.ember.v1.CaptureR\x05itemsJ\x04\b\x02\x10\x03\"D\n" +
+	"\tRedaction\x12\x14\n" +
+	"\x05rules\x18\x01 \x01(\tR\x05rules\x12!\n" +
+	"\fidentity_key\x18\x02 \x01(\fR\videntityKey\"\xa4\x01\n" +
 	"\aCapture\x12'\n" +
 	"\x05event\x18\x01 \x01(\v2\x0f.ember.v1.EventH\x00R\x05event\x12/\n" +
 	"\x06traces\x18\x02 \x01(\v2\x15.ember.v1.TraceExportH\x00R\x06traces\x127\n" +
@@ -775,37 +833,38 @@ func file_ember_v1_capture_proto_rawDescGZIP() []byte {
 	return file_ember_v1_capture_proto_rawDescData
 }
 
-var file_ember_v1_capture_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_ember_v1_capture_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_ember_v1_capture_proto_goTypes = []any{
 	(*CaptureBatch)(nil),      // 0: ember.v1.CaptureBatch
-	(*Capture)(nil),           // 1: ember.v1.Capture
-	(*ConnectionBinding)(nil), // 2: ember.v1.ConnectionBinding
-	(*TraceExport)(nil),       // 3: ember.v1.TraceExport
-	(*SealedBatch)(nil),       // 4: ember.v1.SealedBatch
-	(*SealedEvent)(nil),       // 5: ember.v1.SealedEvent
-	(*SealedSpan)(nil),        // 6: ember.v1.SealedSpan
-	(*RedactedResource)(nil),  // 7: ember.v1.RedactedResource
-	(*HashedBinding)(nil),     // 8: ember.v1.HashedBinding
-	(*Event)(nil),             // 9: ember.v1.Event
-	(*Process)(nil),           // 10: ember.v1.Process
-	(*Observation)(nil),       // 11: ember.v1.Observation
-	(*RedactedSpan)(nil),      // 12: ember.v1.RedactedSpan
-	(*RedactedAttribute)(nil), // 13: ember.v1.RedactedAttribute
+	(*Redaction)(nil),         // 1: ember.v1.Redaction
+	(*Capture)(nil),           // 2: ember.v1.Capture
+	(*ConnectionBinding)(nil), // 3: ember.v1.ConnectionBinding
+	(*TraceExport)(nil),       // 4: ember.v1.TraceExport
+	(*SealedBatch)(nil),       // 5: ember.v1.SealedBatch
+	(*SealedEvent)(nil),       // 6: ember.v1.SealedEvent
+	(*SealedSpan)(nil),        // 7: ember.v1.SealedSpan
+	(*RedactedResource)(nil),  // 8: ember.v1.RedactedResource
+	(*HashedBinding)(nil),     // 9: ember.v1.HashedBinding
+	(*Event)(nil),             // 10: ember.v1.Event
+	(*Process)(nil),           // 11: ember.v1.Process
+	(*Observation)(nil),       // 12: ember.v1.Observation
+	(*RedactedSpan)(nil),      // 13: ember.v1.RedactedSpan
+	(*RedactedAttribute)(nil), // 14: ember.v1.RedactedAttribute
 }
 var file_ember_v1_capture_proto_depIdxs = []int32{
-	1,  // 0: ember.v1.CaptureBatch.items:type_name -> ember.v1.Capture
-	9,  // 1: ember.v1.Capture.event:type_name -> ember.v1.Event
-	3,  // 2: ember.v1.Capture.traces:type_name -> ember.v1.TraceExport
-	2,  // 3: ember.v1.Capture.binding:type_name -> ember.v1.ConnectionBinding
-	10, // 4: ember.v1.ConnectionBinding.process:type_name -> ember.v1.Process
-	10, // 5: ember.v1.TraceExport.process:type_name -> ember.v1.Process
-	5,  // 6: ember.v1.SealedBatch.events:type_name -> ember.v1.SealedEvent
-	6,  // 7: ember.v1.SealedBatch.spans:type_name -> ember.v1.SealedSpan
-	7,  // 8: ember.v1.SealedBatch.resources:type_name -> ember.v1.RedactedResource
-	8,  // 9: ember.v1.SealedBatch.bindings:type_name -> ember.v1.HashedBinding
-	11, // 10: ember.v1.SealedEvent.observation:type_name -> ember.v1.Observation
-	12, // 11: ember.v1.SealedSpan.span:type_name -> ember.v1.RedactedSpan
-	13, // 12: ember.v1.RedactedResource.attributes:type_name -> ember.v1.RedactedAttribute
+	2,  // 0: ember.v1.CaptureBatch.items:type_name -> ember.v1.Capture
+	10, // 1: ember.v1.Capture.event:type_name -> ember.v1.Event
+	4,  // 2: ember.v1.Capture.traces:type_name -> ember.v1.TraceExport
+	3,  // 3: ember.v1.Capture.binding:type_name -> ember.v1.ConnectionBinding
+	11, // 4: ember.v1.ConnectionBinding.process:type_name -> ember.v1.Process
+	11, // 5: ember.v1.TraceExport.process:type_name -> ember.v1.Process
+	6,  // 6: ember.v1.SealedBatch.events:type_name -> ember.v1.SealedEvent
+	7,  // 7: ember.v1.SealedBatch.spans:type_name -> ember.v1.SealedSpan
+	8,  // 8: ember.v1.SealedBatch.resources:type_name -> ember.v1.RedactedResource
+	9,  // 9: ember.v1.SealedBatch.bindings:type_name -> ember.v1.HashedBinding
+	12, // 10: ember.v1.SealedEvent.observation:type_name -> ember.v1.Observation
+	13, // 11: ember.v1.SealedSpan.span:type_name -> ember.v1.RedactedSpan
+	14, // 12: ember.v1.RedactedResource.attributes:type_name -> ember.v1.RedactedAttribute
 	13, // [13:13] is the sub-list for method output_type
 	13, // [13:13] is the sub-list for method input_type
 	13, // [13:13] is the sub-list for extension type_name
@@ -820,20 +879,20 @@ func file_ember_v1_capture_proto_init() {
 	}
 	file_ember_v1_event_proto_init()
 	file_ember_v1_observation_proto_init()
-	file_ember_v1_capture_proto_msgTypes[1].OneofWrappers = []any{
+	file_ember_v1_capture_proto_msgTypes[2].OneofWrappers = []any{
 		(*Capture_Event)(nil),
 		(*Capture_Traces)(nil),
 		(*Capture_Binding)(nil),
 	}
-	file_ember_v1_capture_proto_msgTypes[5].OneofWrappers = []any{}
 	file_ember_v1_capture_proto_msgTypes[6].OneofWrappers = []any{}
+	file_ember_v1_capture_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ember_v1_capture_proto_rawDesc), len(file_ember_v1_capture_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

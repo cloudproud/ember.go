@@ -9,8 +9,9 @@ import (
 )
 
 // TraceClient returns an otlptrace.Client that queues the service's spans.
-// The background shipper redacts each span and encrypts the original with
-// its resource and scope before sending it. Wire it into the official exporter:
+// The background shipper redacts each span and encrypts its full record, less
+// secret fields and what Config.Redact removes, with its resource and scope
+// before sending it. Wire it into the official exporter:
 //
 //	exporter, err := otlptrace.New(ctx, client.TraceClient())
 //	provider := sdktrace.NewTracerProvider(sdktrace.WithBatcher(exporter), sdktrace.WithSampler(sdktrace.AlwaysSample()))

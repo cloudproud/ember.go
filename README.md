@@ -9,7 +9,7 @@ telemetry, not requests.
 From your service's module with Go 1.25 or newer:
 
 ```sh
-go get github.com/cloudproud/ember.go@v0.3.0
+go get github.com/cloudproud/ember.go@v0.4.0
 ```
 
 The SDK embeds the sealing module and runs it with [wazero](https://wazero.io/). No cgo, C compiler, Rust
@@ -88,6 +88,35 @@ or the environment variable `EMBER_API_URL`; the configured value wins. It follo
 With a disposable service and a private key file, `EMBER_SERVICE=shop EMBER_KEY_FILE=/etc/ember/shop.key go run ./cmd/smoke`
 from this repository sends one synthetic request and one span and waits for acceptance.
 
+## Redact values
+
+Secret fields such as passwords and tokens are removed before anything is sealed or sent, without any setting. Name
+other values to remove, or hash identities with a key only you hold:
+
+| `ember.Config` | Environment | |
+|---|---|---|
+| `Redact` | `EMBER_REDACT` | Rules separated by commas or whitespace, at most 128 of 256 bytes. |
+| `IdentityKey` | `EMBER_IDENTITY_KEY` or `EMBER_IDENTITY_KEY_FILE` | A secret of 32–1024 bytes; surrounding whitespace is ignored. |
+
+```sh
+EMBER_REDACT="query.*, !query.limit, header.referer, body.**.email"
+```
+
+A rule is a path such as `query.q`, `header.referer`, `path.id`, `body.user.email` or, for spans, `span.url.full`.
+`*` matches any characters, `**.` any number of segments, and `!` keeps what a rule matches. The last matching rule
+wins. A removed value becomes `[redacted]`; field names stay. Route patterns, field names and span names are never
+redacted, so keep secrets out of them. Bodies other than JSON, forms and `multipart/form-data` have no fields: they stay
+whole unless a rule such as `body` or `body.**.email` removes them.
+
+With an identity key, principals, client addresses and actors become `HMAC-SHA256(key, "user:" + value)` (`address:`
+and `actor:` for the others) in hex, and headers that carry a client address are removed. Ember never receives the
+key; compute the same hash to find a user. A new key makes every identity new.
+
+The configured value wins over the environment. `ember.New` refuses an identity key of the wrong length, an unreadable
+or empty key file and both key variables at once. Invalid rules (over the limits, or `!` without a path) are logged once
+the instance registers: the client then sends nothing, and the service keeps working. A misspelled path is a valid rule
+that matches nothing.
+
 ## Choose a runtime
 
 Set `ember.Config.Runtime` per client. All options use the same local extraction, redaction and sealing code.
@@ -110,11 +139,11 @@ not on the request path. Sealing failures drop the batch; no runtime sends unsea
 On Linux x86-64 with glibc and a C compiler, download the archive for the installed SDK version:
 
 ```sh
-mkdir -p .ember/v0.3.0
-curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.3.0/libedge_core-linux-amd64.a \
-  -o .ember/v0.3.0/libedge_core.a
+mkdir -p .ember/v0.4.0
+curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.4.0/libedge_core-linux-amd64.a \
+  -o .ember/v0.4.0/libedge_core.a
 export CGO_ENABLED=1
-export CGO_LDFLAGS="-L$PWD/.ember/v0.3.0 ${CGO_LDFLAGS:-}"
+export CGO_LDFLAGS="-L$PWD/.ember/v0.4.0 ${CGO_LDFLAGS:-}"
 go build -tags ember_native ./...
 ```
 

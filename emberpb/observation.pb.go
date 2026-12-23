@@ -1004,7 +1004,7 @@ type RedactedAttribute struct {
 	Key   string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	Value *string                `protobuf:"bytes,2,opt,name=value,proto3,oneof" json:"value,omitempty"`
 	Hash  string                 `protobuf:"bytes,3,opt,name=hash,proto3" json:"hash,omitempty"`
-	// Traits of a value that is not readable. UNSPECIFIED for bytes, and when the producer sends no traits.
+	// Traits of a value that is not readable. UNSPECIFIED for bytes.
 	ValueType ValueType `protobuf:"varint,4,opt,name=value_type,json=valueType,proto3,enum=ember.v1.ValueType" json:"value_type,omitempty"`
 	Sensitive bool      `protobuf:"varint,5,opt,name=sensitive,proto3" json:"sensitive,omitempty"`
 	// A scalar: the length in characters of its canonical text.

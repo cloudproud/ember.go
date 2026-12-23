@@ -26,6 +26,9 @@ const (
 )
 
 type producer interface {
+	// redact applies an encoded Redaction before the first seal. After false
+	// the producer must not seal.
+	redact(settings []byte) bool
 	seal([]byte, io.Writer) error
 	close()
 }
@@ -123,6 +126,19 @@ func (p *wasmProducer) input(raw []byte) uint64 {
 		return 0
 	}
 	return ptr
+}
+
+func (p *wasmProducer) redact(settings []byte) bool {
+	set := p.mod.ExportedFunction("ember_service_redact")
+	if set == nil {
+		return false
+	}
+	ptr := p.input(settings)
+	if ptr == 0 {
+		return false
+	}
+	result, err := set.Call(context.Background(), p.handle, ptr, uint64(len(settings)))
+	return err == nil && uint32(result[0]) == 1
 }
 
 func (p *wasmProducer) seal(raw []byte, w io.Writer) error {

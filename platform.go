@@ -219,6 +219,7 @@ type platform struct {
 	log          *slog.Logger
 	errors       *atomic.Uint64 // Stats.Errors
 	newProducer  producerFactory
+	redaction    []byte // encoded Redaction of every producer, with the identity key; empty: none
 	// offset is what the platform's clock is ahead of the local one, in
 	// nanoseconds, from the Date of its answers; it dates signatures.
 	offset atomic.Int64
@@ -245,7 +246,7 @@ func (inst *instanceKey) close() {
 }
 
 func newPlatform(base *url.URL, enrollment enrollment, service, name string, params map[string]string, log *slog.Logger,
-	errs *atomic.Uint64, factory producerFactory) *platform {
+	errs *atomic.Uint64, factory producerFactory, redaction []byte) *platform {
 	port := base.Port()
 	switch {
 	case port != "":
@@ -256,6 +257,7 @@ func newPlatform(base *url.URL, enrollment enrollment, service, name string, par
 	}
 	p := &platform{
 		newProducer:  factory,
+		redaction:    redaction,
 		instancesURL: base.JoinPath("v1", "instances").String(),
 		captureURL:   base.JoinPath("v1", "capture").String(),
 		routeAddr:    net.JoinHostPort(base.Hostname(), port),
@@ -334,7 +336,9 @@ func (p *platform) do(req *http.Request, body []byte, inst *instanceKey) (*http.
 
 // register registers the instance now and again, with a new instance key,
 // whenever it is dropped, until ctx is done. Failures are logged, counted and
-// retried with backoff; registrations are at least backoffMin apart.
+// retried with backoff; registrations are at least backoffMin apart. Refused
+// redaction settings end it: they cannot change, and nothing may be sealed
+// without them.
 func (p *platform) register(ctx context.Context) {
 	defer close(p.done)
 	var (
@@ -363,6 +367,12 @@ func (p *platform) register(ctx context.Context) {
 				break
 			}
 			if ctx.Err() != nil {
+				return
+			}
+			if err == errRedaction {
+				p.errors.Add(1)
+				p.log.Error("ember: redaction settings refused; nothing is sent until the service restarts with valid " +
+					"rules in Redact or EMBER_REDACT")
 				return
 			}
 			backoff = min(max(2*backoff, backoffMin), backoffMax)
@@ -452,6 +462,10 @@ func (p *platform) registerOnce(ctx context.Context) (inst *instanceKey, err err
 	producer := p.newProducer(b.Bytes())
 	if producer == nil {
 		return nil, errors.New("invalid registration sealing parameters")
+	}
+	if len(p.redaction) != 0 && !producer.redact(p.redaction) {
+		producer.close()
+		return nil, errRedaction
 	}
 	return &instanceKey{id: r.Id, key: key, producer: producer}, nil
 }

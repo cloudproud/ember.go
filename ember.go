@@ -1,9 +1,10 @@
 // Package ember captures HTTP requests and OpenTelemetry spans. A background
-// shipper uses edge-core to extract observations, redact spans and encrypt
-// the original records before sending them to Ember (ADR 0020). No agent is
-// required. The client never blocks, alters or fails requests: captured items
-// wait in one bounded queue per client. A full queue drops new items and
-// counts them. With the platform (Config.Key)
+// shipper uses edge-core to remove secret fields and the values Config.Redact
+// names, extract observations, redact spans and encrypt the remaining records
+// before sending them to Ember (ADR 0020). No agent is required. The client
+// never blocks, alters or fails requests: captured items wait in one bounded
+// queue per client. A full queue drops new items and counts them. With the
+// platform (Config.Key)
 // the client enrolls as an instance with the key's enrollment credential and
 // signs every request with an instance key it generates in memory (ADR 0010).
 package ember
@@ -69,6 +70,23 @@ type Config struct {
 	// the environment variable EMBER_API_URL; when that is empty too, the
 	// Key's URL applies. Ignored without Key.
 	APIURL string
+	// Redact names the values removed before anything is hashed, sealed or
+	// sent (docs/contract.md, "Redaction"), separated by commas or whitespace,
+	// such as "query.*, !query.limit, header.referer, body.**.email"; the last
+	// matching rule wins and ! keeps what it matches. Secret fields such as
+	// passwords and tokens are removed without a rule. When it is empty after
+	// trimming, New reads the environment variable EMBER_REDACT. The
+	// background worker checks the rules once the instance registers: invalid
+	// ones are logged and the client sends nothing. Ignored without Key.
+	Redact string
+	// IdentityKey, if set, is the operator's secret of 32-1024 bytes, without
+	// surrounding whitespace, that replaces principals, client addresses and
+	// actors by their HMAC-SHA256 before anything is hashed, sealed or sent.
+	// Ember never receives it. A new key makes every identity new. When it is
+	// empty after trimming, New reads the environment variable
+	// EMBER_IDENTITY_KEY or the file EMBER_IDENTITY_KEY_FILE names; setting
+	// both is an error. The bytes are copied. Ignored without Key.
+	IdentityKey IdentityKey
 	// InstanceName is what operators call this instance on the platform
 	// (ADR 0009): 1-256 bytes of UTF-8 without control characters. It is a
 	// label, not an identity, and need not be unique; the platform assigns
@@ -111,7 +129,7 @@ type Config struct {
 	QueueBytes int
 	// Recorder, if set, receives every captured Event, length-delimited
 	// (protodelim), in the request goroutine, platform or not. Events carry
-	// request bodies; keep the file private.
+	// request bodies and are not redacted; keep the file private.
 	Recorder io.Writer
 	// Logger receives the client's logs: registration refusals, an
 	// unreachable platform and other edge failures, which never fail the
@@ -230,6 +248,13 @@ func New(_ context.Context, cfg Config) (*Client, error) {
 		return nil, err
 	}
 	cfg.InstanceName, cfg.InstanceParams = name, params
+	var settings []byte
+	if platformURL != nil {
+		if settings, err = redaction(cfg.Redact, cfg.IdentityKey); err != nil {
+			return nil, err
+		}
+	}
+	cfg.IdentityKey = nil // the platform holds the only copy
 	log := cfg.Logger
 	if log == nil {
 		log = slog.Default()
@@ -237,7 +262,7 @@ func New(_ context.Context, cfg Config) (*Client, error) {
 	c := &Client{cfg: cfg, log: log}
 	if platformURL != nil {
 		c.platform = newPlatform(platformURL, cfg.Key.enrollment, cfg.Service, cfg.InstanceName, cfg.InstanceParams, log,
-			&c.counts.errors, factory)
+			&c.counts.errors, factory, settings)
 		c.shipper = newShipper(c.platform, cfg.QueueBytes, &c.counts)
 		ctx, cancel := context.WithCancel(context.Background())
 		c.stop = cancel
@@ -293,6 +318,8 @@ func (c *Client) Close(ctx context.Context) error {
 			inst.close()
 		}
 		c.platform.enrollment = enrollment{}
+		clear(c.platform.redaction)
+		c.platform.redaction = nil
 		c.cfg.Key = Key{}
 		c.platform.client.CloseIdleConnections()
 	})
