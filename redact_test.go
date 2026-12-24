@@ -22,6 +22,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
+	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -96,24 +97,29 @@ func TestRedactsEvidenceOfEveryRegistration(t *testing.T) {
 	})
 }
 
-// TestRedactionVectors runs the shared redaction vectors (proto/vectors/redact.json)
-// of the SDK's source through the producer of every runtime: what is sealed is
-// the redacted event. A service's producer does not take database events.
+// TestRedactionVectors runs the shared redaction vectors (proto/vectors/redact.json
+// and redact-spans.json) through the producer of every runtime: what is sealed is
+// the redacted event or span. A service's producer does not take database events.
 func TestRedactionVectors(t *testing.T) {
-	raw, err := os.ReadFile("data/runtime/proto/vectors/redact.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var cases []struct {
+	type vector struct {
 		Name        string          `json:"name"`
 		Rules       string          `json:"rules"`
 		IdentityKey string          `json:"identity_key"`
 		Event       json.RawMessage `json:"event"`
+		Spans       json.RawMessage `json:"spans"`
 		Sealed      json.RawMessage `json:"sealed"`
 	}
-	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) == 0 {
-		t.Fatalf("%d cases, %v", len(cases), err)
+	read := func(name string) (cases []vector) {
+		raw, err := os.ReadFile("data/runtime/proto/vectors/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(raw, &cases); err != nil || len(cases) == 0 {
+			t.Fatalf("%s: %d cases, %v", name, len(cases), err)
+		}
+		return cases
 	}
+	events, spans := read("redact.json"), read("redact-spans.json")
 	reg, err := proto.Marshal(testRegistration(t))
 	if err != nil {
 		t.Fatal(err)
@@ -123,9 +129,45 @@ func TestRedactionVectors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, tc := range cases {
+		// check seals item under tc's settings and compares the evidence, read into got, with want.
+		check := func(t *testing.T, tc vector, item *emberpb.Capture, got, want proto.Message) {
+			settings, err := redaction(tc.Rules, IdentityKey(tc.IdentityKey))
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := proto.Marshal(&emberpb.CaptureBatch{Items: []*emberpb.Capture{item}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			p := factory(reg)
+			if p == nil {
+				t.Fatal("no producer")
+			}
+			defer p.close()
+			if len(settings) != 0 && !p.redact(settings) {
+				t.Fatal("settings refused")
+			}
+			var out bytes.Buffer
+			if err := p.seal(raw, &out); err != nil {
+				t.Fatal(err)
+			}
+			var batch emberpb.SealedBatch
+			if err := proto.Unmarshal(out.Bytes(), &batch); err != nil || len(batch.Events)+len(batch.Spans) != 1 {
+				t.Fatalf("%d sealed events, %d sealed spans, %v", len(batch.Events), len(batch.Spans), err)
+			}
+			for _, sealed := range batch.Events {
+				openEvidence(t, &batch)(sealed.Ordinal, sealed.Sealed, got)
+			}
+			for _, sealed := range batch.Spans {
+				openEvidence(t, &batch)(sealed.Ordinal, sealed.Sealed, got)
+			}
+			if !proto.Equal(got, want) {
+				t.Errorf("sealed\n got %v\nwant %v", protojson.Format(got), protojson.Format(want))
+			}
+		}
+		for _, tc := range events {
 			t.Run(tc.Name, func(t *testing.T) {
-				var ev, want, got emberpb.Event
+				var ev, got, want emberpb.Event
 				if err := protojson.Unmarshal(tc.Event, &ev); err != nil {
 					t.Fatal(err)
 				}
@@ -135,35 +177,28 @@ func TestRedactionVectors(t *testing.T) {
 				if err := protojson.Unmarshal(tc.Sealed, &want); err != nil {
 					t.Fatal(err)
 				}
-				settings, err := redaction(tc.Rules, IdentityKey(tc.IdentityKey))
+				check(t, tc, &emberpb.Capture{Item: &emberpb.Capture_Event{Event: &ev}}, &got, &want)
+			})
+		}
+		for _, tc := range spans {
+			t.Run("spans: "+tc.Name, func(t *testing.T) {
+				var rs, got, want tracepb.ResourceSpans
+				if err := protojson.Unmarshal(tc.Spans, &rs); err != nil {
+					t.Fatal(err)
+				}
+				// The producer drops spans without ids; the vectors leave them out.
+				span := rs.ScopeSpans[0].Spans[0]
+				span.TraceId, span.SpanId = bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{2}, 8)
+				otlp, err := proto.Marshal(&coltracepb.ExportTraceServiceRequest{ResourceSpans: []*tracepb.ResourceSpans{&rs}})
 				if err != nil {
 					t.Fatal(err)
 				}
-				batch, err := proto.Marshal(&emberpb.CaptureBatch{Items: []*emberpb.Capture{
-					{Item: &emberpb.Capture_Event{Event: &ev}}}})
-				if err != nil {
+				if err := protojson.Unmarshal(tc.Sealed, &want); err != nil {
 					t.Fatal(err)
 				}
-				p := factory(reg)
-				if p == nil {
-					t.Fatal("no producer")
-				}
-				defer p.close()
-				if len(settings) != 0 && !p.redact(settings) {
-					t.Fatal("settings refused")
-				}
-				var out bytes.Buffer
-				if err := p.seal(batch, &out); err != nil {
-					t.Fatal(err)
-				}
-				var sealed emberpb.SealedBatch
-				if err := proto.Unmarshal(out.Bytes(), &sealed); err != nil || len(sealed.Events) != 1 {
-					t.Fatalf("%d sealed events, %v", len(sealed.Events), err)
-				}
-				openEvidence(t, &sealed)(sealed.Events[0].Ordinal, sealed.Events[0].Sealed, &got)
-				if !proto.Equal(&got, &want) {
-					t.Errorf("sealed\n got %v\nwant %v", protojson.Format(&got), protojson.Format(&want))
-				}
+				want.ScopeSpans[0].Spans[0].TraceId, want.ScopeSpans[0].Spans[0].SpanId = span.TraceId, span.SpanId
+				check(t, tc, &emberpb.Capture{Item: &emberpb.Capture_Traces{Traces: &emberpb.TraceExport{Otlp: otlp}}},
+					&got, &want)
 			})
 		}
 	})
@@ -175,12 +210,13 @@ func TestRedactionVectors(t *testing.T) {
 func TestRedactsWhatIsExported(t *testing.T) {
 	const body = `{"note":"kept-note","user":{"name":"kept-name","email":"ruled-email","password":"secret-1",` +
 		`"keys":[{"api_key":"secret-2","label":"kept-label"}]},"tokens":["secret-3",{"id":"secret-4"}],"max_items":25,` +
-		`"value":"kept-value","token":{"value":"secret-12"},"credential":{"value":"ruled-value","type":"kept-type"}}`
+		`"value":"kept-value","token":{"value":"secret-12"},"credential":{"value":"secret-13"},` +
+		`"setting":{"value":"ruled-value","type":"kept-type"},"next":"https://shop.test/?page=kept-page&sig=secret-14"}`
 	eachRuntime(t, func(t *testing.T, runtime Runtime) {
 		srv, p := newTestPlatform(t, always(http.StatusNoContent))
 		c := newPlatformClient(t, Config{Key: testKey(srv.URL), Runtime: runtime,
-			Redact: "body.**.email, body.credential.value, header.x-internal, header.referer, span.url.full, span.app.items, " +
-				"event.*, !event.kind, span.status.message"})
+			Redact: "body.**.email, body.setting.value, header.x-internal, span.app.items, " +
+				"event.*, !event.kind, span.status.message, *password*"})
 		registered(t, c)
 		exporter, err := otlptrace.New(t.Context(), c.TraceClient())
 		if err != nil {
@@ -202,11 +238,12 @@ func TestRedactsWhatIsExported(t *testing.T) {
 			attribute.String("http.request.header.x-api-key", "secret-6"),
 			attribute.StringSlice("session.ids", []string{"secret-7"}),
 			attribute.StringSlice("app.items", []string{"ruled-item"}),
-			attribute.String("url.full", "https://shop.test/items/7?q=ruled-url")))
+			attribute.String("url.full", "https://ann:secret-16@shop.test/items/7?q=kept-url&otp=secret-17"),
+			attribute.String("db.query.text", "UPDATE users SET password = 'secret-18' WHERE city = 'kept-city'")))
 		req := httptest.NewRequest("POST", "/items/7?q=kept-query&access_token=secret-8", strings.NewReader(body))
 		for name, value := range map[string]string{
 			"Content-Type": "application/json", "User-Agent": "kept-agent", "X-Api-Key": "secret-9", "X-Internal": "ruled-header",
-			"Authorization": "Bearer secret-10", "Cookie": "sid=secret-11", "Referer": "https://shop.test/?code=ruled-referer",
+			"Authorization": "Bearer secret-10", "Cookie": "sid=secret-11", "Referer": "https://shop.test/?ref=kept-ref&jwt=secret-15",
 		} {
 			req.Header.Set(name, value)
 		}
@@ -250,7 +287,8 @@ func TestRedactsWhatIsExported(t *testing.T) {
 				t.Errorf("the export holds …%s…", out[max(0, i-60):min(len(out), i+20)])
 			}
 		}
-		for _, value := range []string{"kept-note", "kept-name", "kept-label", "kept-value", "kept-type", "kept-query",
+		for _, value := range []string{"kept-note", "kept-name", "kept-label", "kept-value", "kept-type", "kept-page",
+			"kept-ref", "kept-url", "kept-city", "kept-query",
 			"kept-agent", "kept-service", "kept-plan", "kept-kind", "/items/{id}", "max_items", "25", "[redacted]"} {
 			if !strings.Contains(out, value) {
 				t.Errorf("the export lost %s", value)

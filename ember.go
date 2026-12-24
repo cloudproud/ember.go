@@ -73,8 +73,9 @@ type Config struct {
 	// Redact names the values removed before anything is hashed, sealed or
 	// sent (docs/contract.md, "Redaction"), separated by commas or whitespace,
 	// such as "query.*, !query.limit, header.referer, body.**.email"; the last
-	// matching rule wins and ! keeps what it matches. Secret fields such as
-	// passwords and tokens are removed without a rule. When it is empty after
+	// matching rule wins and ! keeps what it matches. Fields with a secret
+	// name, such as passwords and tokens, and secrets named inside URLs, JSON
+	// strings and SQL are removed without a rule. When it is empty after
 	// trimming, New reads the environment variable EMBER_REDACT. The
 	// background worker checks the rules once the instance registers: invalid
 	// ones are logged and the client sends nothing. Ignored without Key.

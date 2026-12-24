@@ -9,7 +9,7 @@ telemetry, not requests.
 From your service's module with Go 1.25 or newer:
 
 ```sh
-go get github.com/cloudproud/ember.go@v0.4.0
+go get github.com/cloudproud/ember.go@v0.5.0
 ```
 
 The SDK embeds the sealing module and runs it with [wazero](https://wazero.io/). No cgo, C compiler, Rust
@@ -91,10 +91,19 @@ from this repository sends one synthetic request and one span and waits for acce
 ## Redact values
 
 Secret fields are removed before anything is sealed or sent, without any setting: query parameters, headers, path
-values, body fields at any depth and span attributes whose name, or the name of a body field around them, contains
-`pass`, `pwd`, `secret`, `token`, `apikey`, `api_key`, `api-key`, `authorization`, `cookie` or `session`, in any case.
-Of the `Authorization` and `Cookie` headers only the length is captured. Name other values to remove, or hash
-identities with a key only you hold:
+values, body fields and span attributes, at any depth, whose name or the name of a field around them contains, in any
+case:
+
+- `pass`, `pwd`, `secret`, `token`, `authorization`, `cookie`, `session`, `credential`, `signature`, `jwt`, `csrf`,
+  `xsrf`, `cvv`, `x-auth`, `x_auth`;
+- `api`, `private`, `access`, `signing` or `encryption` followed by `key`, `_key` or `-key`;
+- `otp`, `totp`, `cvc` or `sig` as a word of its own.
+
+Secrets inside other values go too: passwords in URLs (`https://ann:…@host`), `NAME=VALUE` with a secret name in URLs
+and connection strings, secret fields of JSON in a string, and SQL literals of secret columns in `db.query.text` and
+`db.statement`. The rest of the value stays. Of the `Authorization` and `Cookie` headers only the length is captured.
+
+Name other values to remove, or hash identities with a key only you hold:
 
 | `ember.Config` | Environment | |
 |---|---|---|
@@ -111,18 +120,13 @@ wins. A removed value becomes `[redacted]`; field names stay. Route patterns, th
 field names and span names are never redacted, so keep secrets out of them. Bodies other than JSON, forms and
 `multipart/form-data` have no fields: they stay whole unless a rule such as `body` or `body.**.email` removes them.
 
-Values are judged by name, not by content. These need a rule when your service has them:
+Maps and lists in span attributes have paths like JSON's: `span.app.config.value`, `span.app.items[].sku`.
 
-| What can hold a secret | Rules |
-|---|---|
-| Names outside the list above | `*credential*`, `*private_key*`, `*access_key*`, `*signature*`, `*.jwt`, `*.otp` |
-| A generic name such as `value` (kept, unless a field around it is secret) | `body.credential.value` |
-| URLs | `header.referer`, `span.url.full`, `span.url.query`, `span.http.url`, `span.http.target` |
-| SQL text and error messages in spans | `span.db.query.text`, `span.db.statement`, `event.exception.*`, `span.status.message` |
-| Span attributes that hold a list of maps | the whole attribute, such as `span.app.items` |
-
-Name only what your service needs: Ember sees `[redacted]` for a value a rule removes, so it can no longer learn from
-it or detect an attack in it.
+A secret that nothing names needs a rule: a generic field such as `value` (`body.setting.value`), a token in a path
+(`path.id`, `span.url.path`) or in free text such as `Bearer …` in an error (`event.exception.message`), and SQL that
+gives a secret no column name, such as `INSERT` without a column list (`span.db.query.text`). Name only what your
+service needs: Ember sees `[redacted]` for a value a rule removes, so it can no longer learn from it or detect an
+attack in it. To keep a value the defaults remove, except it: `!query.session_id`.
 
 With an identity key, principals, client addresses and actors become `HMAC-SHA256(key, "user:" + value)` (`address:`
 and `actor:` for the others) in hex, and headers that carry a client address are removed. Ember never receives the
@@ -156,11 +160,11 @@ not on the request path. Sealing failures drop the batch; no runtime sends unsea
 On Linux x86-64 with glibc and a C compiler, download the archive for the installed SDK version:
 
 ```sh
-mkdir -p .ember/v0.4.0
-curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.4.0/libedge_core-linux-amd64.a \
-  -o .ember/v0.4.0/libedge_core.a
+mkdir -p .ember/v0.5.0
+curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.5.0/libedge_core-linux-amd64.a \
+  -o .ember/v0.5.0/libedge_core.a
 export CGO_ENABLED=1
-export CGO_LDFLAGS="-L$PWD/.ember/v0.4.0 ${CGO_LDFLAGS:-}"
+export CGO_LDFLAGS="-L$PWD/.ember/v0.5.0 ${CGO_LDFLAGS:-}"
 go build -tags ember_native ./...
 ```
 
