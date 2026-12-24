@@ -185,7 +185,7 @@ func (x *Manifest) GetSource() string {
 
 type SectionRef struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// "*" for the source-wide scope, otherwise the operation (`POST /api/users/{id}`).
+	// "*" for the source-wide scope, otherwise the operation's text (`POST /api/users/{id}`).
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// SHA-256 of the section blob as stored in the bundle (after compression).
 	Sha256 []byte `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`

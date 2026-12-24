@@ -165,11 +165,17 @@ type Event struct {
 	// Activity source, 1-64 of [A-Za-z0-9_-]: "http", "php", "db", "db_session", "process", "file", "net", ... One
 	// profile per node, source and peer (ADR 0002, ADR 0021).
 	Source string `protobuf:"bytes,6,opt,name=source,proto3" json:"source,omitempty"`
-	// Low-cardinality name of what the activity does, as a template, never raw values ("POST /api/users/{id}",
-	// "/shop.Orders/Create", "SELECT orders"). One profile section per operation. The engine replaces
-	// identifier-like segments with placeholders, so adapters without a template may send the raw name. Not "*"
-	// (the source-wide section), and not empty unless a part is ENCODING_SQL, whose statement then names it.
-	Operation string `protobuf:"bytes,7,opt,name=operation,proto3" json:"operation,omitempty"`
+	// The text of the operation, from sensors of before `operation` held pairs; read only while `operation` is empty.
+	// Temporary (ADR 0002, "Current implementation gaps").
+	//
+	// Deprecated: Marked as deprecated in ember/v1/event.proto.
+	OperationText string `protobuf:"bytes,7,opt,name=operation_text,json=operationText,proto3" json:"operation_text,omitempty"`
+	// What the activity does, as low-cardinality pairs that are its identity together, in any order: `method=POST`
+	// and `route=/api/users/{id}` (docs/contract.md, "Operations", lists each source's keys). Values are templates,
+	// never raw values; what only describes the activity is a part. One profile section per operation. The engine
+	// replaces identifier-like segments with placeholders, so adapters without a template may send the raw name.
+	// Empty only when a part is an SQL encoding, whose statement then names it.
+	Operation []*KeyValue `protobuf:"bytes,19,rep,name=operation,proto3" json:"operation,omitempty"`
 	// The service had no handler for the activity (HTTP: a 405, or a 404 for which no route matched). Analyzed,
 	// never learned (ADR 0001).
 	Unmatched bool `protobuf:"varint,8,opt,name=unmatched,proto3" json:"unmatched,omitempty"`
@@ -277,11 +283,19 @@ func (x *Event) GetSource() string {
 	return ""
 }
 
-func (x *Event) GetOperation() string {
+// Deprecated: Marked as deprecated in ember/v1/event.proto.
+func (x *Event) GetOperationText() string {
+	if x != nil {
+		return x.OperationText
+	}
+	return ""
+}
+
+func (x *Event) GetOperation() []*KeyValue {
 	if x != nil {
 		return x.Operation
 	}
-	return ""
+	return nil
 }
 
 func (x *Event) GetUnmatched() bool {
@@ -678,15 +692,16 @@ var File_ember_v1_event_proto protoreflect.FileDescriptor
 
 const file_ember_v1_event_proto_rawDesc = "" +
 	"\n" +
-	"\x14ember/v1/event.proto\x12\bember.v1\"\xa0\x04\n" +
+	"\x14ember/v1/event.proto\x12\bember.v1\"\xdf\x04\n" +
 	"\x05Event\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x0e\n" +
 	"\x02ts\x18\x02 \x01(\x03R\x02ts\x12\x19\n" +
 	"\btrace_id\x18\x03 \x01(\tR\atraceId\x12\x17\n" +
 	"\aspan_id\x18\x04 \x01(\tR\x06spanId\x12#\n" +
 	"\rtrace_sampled\x18\x05 \x01(\bR\ftraceSampled\x12\x16\n" +
-	"\x06source\x18\x06 \x01(\tR\x06source\x12\x1c\n" +
-	"\toperation\x18\a \x01(\tR\toperation\x12\x1c\n" +
+	"\x06source\x18\x06 \x01(\tR\x06source\x12)\n" +
+	"\x0eoperation_text\x18\a \x01(\tB\x02\x18\x01R\roperationText\x120\n" +
+	"\toperation\x18\x13 \x03(\v2\x12.ember.v1.KeyValueR\toperation\x12\x1c\n" +
 	"\tunmatched\x18\b \x01(\bR\tunmatched\x12$\n" +
 	"\x05parts\x18\t \x03(\v2\x0e.ember.v1.PartR\x05parts\x12%\n" +
 	"\x0eclient_address\x18\n" +
@@ -762,18 +777,19 @@ var file_ember_v1_event_proto_goTypes = []any{
 	(*KeyValue)(nil),   // 7: ember.v1.KeyValue
 }
 var file_ember_v1_event_proto_depIdxs = []int32{
-	6, // 0: ember.v1.Event.parts:type_name -> ember.v1.Part
-	4, // 1: ember.v1.Event.process:type_name -> ember.v1.Process
-	5, // 2: ember.v1.Event.connection:type_name -> ember.v1.Connection
-	3, // 3: ember.v1.Event.timings:type_name -> ember.v1.SpanTiming
-	1, // 4: ember.v1.Part.encoding:type_name -> ember.v1.Encoding
-	7, // 5: ember.v1.Part.pairs:type_name -> ember.v1.KeyValue
-	0, // 6: ember.v1.Part.origin:type_name -> ember.v1.Origin
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	7, // 0: ember.v1.Event.operation:type_name -> ember.v1.KeyValue
+	6, // 1: ember.v1.Event.parts:type_name -> ember.v1.Part
+	4, // 2: ember.v1.Event.process:type_name -> ember.v1.Process
+	5, // 3: ember.v1.Event.connection:type_name -> ember.v1.Connection
+	3, // 4: ember.v1.Event.timings:type_name -> ember.v1.SpanTiming
+	1, // 5: ember.v1.Part.encoding:type_name -> ember.v1.Encoding
+	7, // 6: ember.v1.Part.pairs:type_name -> ember.v1.KeyValue
+	0, // 7: ember.v1.Part.origin:type_name -> ember.v1.Origin
+	8, // [8:8] is the sub-list for method output_type
+	8, // [8:8] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_ember_v1_event_proto_init() }

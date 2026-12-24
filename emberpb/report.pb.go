@@ -369,7 +369,7 @@ type Report struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	EventId        string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
 	ProfileVersion string                 `protobuf:"bytes,2,opt,name=profile_version,json=profileVersion,proto3" json:"profile_version,omitempty"`
-	// The event's operation after placeholder normalization (`POST /api/users/{id}`).
+	// The text of the observation's operation (`POST /api/users/{id}`; docs/contract.md, "Operations").
 	Operation string     `protobuf:"bytes,3,opt,name=operation,proto3" json:"operation,omitempty"`
 	Findings  []*Finding `protobuf:"bytes,4,rep,name=findings,proto3" json:"findings,omitempty"`
 	// Context copied from the event: when it happened, its source, and where to find it in traces and logs.

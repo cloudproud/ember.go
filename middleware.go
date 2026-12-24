@@ -2,6 +2,7 @@ package ember
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -80,11 +81,12 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 				}
 			}
 			route := routeFromPattern(r2.Pattern)
-			operation := strings.TrimSuffix(route, "{$}")
+			template := strings.TrimSuffix(route, "{$}")
 			if route == "" {
-				operation = validUTF8(r.URL.Path)
+				// An absolute or authority-form target can have no path, which means "/".
+				template = cmp.Or(validUTF8(r.URL.Path), "/")
 			} else {
-				trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("http.route", operation))
+				trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("http.route", template))
 			}
 			parts := [...]emberpb.Part{
 				{Name: "path", Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: pathParams(route, r2)},
@@ -119,7 +121,10 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 				SpanId:       spanID,
 				TraceSampled: sampled,
 				Source:       httpSource,
-				Operation:    strings.ToUpper(validUTF8(r.Method)) + " " + operation,
+				Operation: []*emberpb.KeyValue{
+					{Key: "method", Value: strings.ToUpper(validUTF8(r.Method))},
+					{Key: "route", Value: template},
+				},
 				// The service had no handler: the method is not allowed, or no route matched.
 				Unmatched:     status == http.StatusMethodNotAllowed || (status == http.StatusNotFound && route == ""),
 				Parts:         []*emberpb.Part{&parts[0], &parts[1], &parts[2], &parts[3], &parts[4]},

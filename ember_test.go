@@ -71,7 +71,7 @@ func TestMiddlewareCapturesAPanickingRequestAndLetsThePanicContinue(t *testing.T
 		c.Middleware(mux).ServeHTTP(httptest.NewRecorder(), r)
 	}()
 	got := raw.String()
-	for _, want := range []string{`GET /items/{id}`, `500`} {
+	for _, want := range []string{`/items/{id}`, `500`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("recorded %s, want it to contain %q", got, want)
 		}

@@ -406,10 +406,13 @@ func captureWithRuntime(t *testing.T, runtime Runtime) {
 		len(obs.EventId) != 32 || len(obs.PrincipalHash) != 32 || len(obs.RequestHash) != 32 {
 		t.Fatal("missing server span correlation or hashed identifiers")
 	}
+	if got := operationText(obs); obs.Schema != 2 || got != "method=GET route=/items/{id}" {
+		t.Fatalf("observation of schema %d, operation %q", obs.Schema, got)
+	}
 	open := openEvidence(t, batch)
 	var ev emberpb.Event
 	open(event.Ordinal, event.Sealed, &ev)
-	if ev.Operation != "GET /items/{id}" || ev.TraceId != obs.TraceId || ev.SpanId != obs.SpanId || !ev.TraceSampled ||
+	if operationText(&ev) != "method=GET route=/items/{id}" || ev.TraceId != obs.TraceId || ev.SpanId != obs.SpanId || !ev.TraceSampled ||
 		ev.Id != "private-event-id" || ev.Principal != "private-event-principal" {
 		t.Fatal("wrong HTTP evidence")
 	}
