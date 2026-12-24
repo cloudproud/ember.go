@@ -28,7 +28,7 @@ const (
 // classes. Structure stays readable: the operation, field and container keys, shapes and service-origin values.
 type Observation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Observation schema; currently 1. Observations of another schema are refused.
+	// Observation schema; currently 2. Observations of another schema are refused, but the platform reads 1.
 	Schema uint32 `protobuf:"varint,1,opt,name=schema,proto3" json:"schema,omitempty"`
 	// Key of every hash in the observation.
 	HashKeyId string `protobuf:"bytes,2,opt,name=hash_key_id,json=hashKeyId,proto3" json:"hash_key_id,omitempty"`
@@ -37,10 +37,16 @@ type Observation struct {
 	// Unix millis.
 	Ts     int64  `protobuf:"varint,4,opt,name=ts,proto3" json:"ts,omitempty"`
 	Source string `protobuf:"bytes,5,opt,name=source,proto3" json:"source,omitempty"`
+	// The text of the operation in schema 1, which the platform still accepts; empty in schema 2. Temporary (ADR 0002,
+	// "Current implementation gaps").
+	//
+	// Deprecated: Marked as deprecated in ember/v1/observation.proto.
+	OperationText string `protobuf:"bytes,6,opt,name=operation_text,json=operationText,proto3" json:"operation_text,omitempty"`
 	// `Event.operation` with identifier-like segments replaced by placeholders, or the operation its SQL statement
-	// names; `METHOD ROUTE` for a `trace` observation.
-	Operation string `protobuf:"bytes,6,opt,name=operation,proto3" json:"operation,omitempty"`
-	Unmatched bool   `protobuf:"varint,7,opt,name=unmatched,proto3" json:"unmatched,omitempty"`
+	// names; `method` and `route`, or `job`, for a `trace` observation. Its text (docs/contract.md, "Operations") names
+	// the profile section, statistics and reports.
+	Operation []*KeyValue `protobuf:"bytes,20,rep,name=operation,proto3" json:"operation,omitempty"`
+	Unmatched bool        `protobuf:"varint,7,opt,name=unmatched,proto3" json:"unmatched,omitempty"`
 	// `Event.trace_id` and `Event.span_id` when well-formed (32 and 16 lowercase hex digits, not all zero), else empty.
 	TraceId      string `protobuf:"bytes,8,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
 	SpanId       string `protobuf:"bytes,9,opt,name=span_id,json=spanId,proto3" json:"span_id,omitempty"`
@@ -133,11 +139,19 @@ func (x *Observation) GetSource() string {
 	return ""
 }
 
-func (x *Observation) GetOperation() string {
+// Deprecated: Marked as deprecated in ember/v1/observation.proto.
+func (x *Observation) GetOperationText() string {
+	if x != nil {
+		return x.OperationText
+	}
+	return ""
+}
+
+func (x *Observation) GetOperation() []*KeyValue {
 	if x != nil {
 		return x.Operation
 	}
-	return ""
+	return nil
 }
 
 func (x *Observation) GetUnmatched() bool {
@@ -1262,14 +1276,15 @@ var File_ember_v1_observation_proto protoreflect.FileDescriptor
 
 const file_ember_v1_observation_proto_rawDesc = "" +
 	"\n" +
-	"\x1aember/v1/observation.proto\x12\bember.v1\x1a\x14ember/v1/event.proto\x1a\x15ember/v1/report.proto\"\x8a\x05\n" +
+	"\x1aember/v1/observation.proto\x12\bember.v1\x1a\x14ember/v1/event.proto\x1a\x15ember/v1/report.proto\"\xc9\x05\n" +
 	"\vObservation\x12\x16\n" +
 	"\x06schema\x18\x01 \x01(\rR\x06schema\x12\x1e\n" +
 	"\vhash_key_id\x18\x02 \x01(\tR\thashKeyId\x12\x19\n" +
 	"\bevent_id\x18\x03 \x01(\tR\aeventId\x12\x0e\n" +
 	"\x02ts\x18\x04 \x01(\x03R\x02ts\x12\x16\n" +
-	"\x06source\x18\x05 \x01(\tR\x06source\x12\x1c\n" +
-	"\toperation\x18\x06 \x01(\tR\toperation\x12\x1c\n" +
+	"\x06source\x18\x05 \x01(\tR\x06source\x12)\n" +
+	"\x0eoperation_text\x18\x06 \x01(\tB\x02\x18\x01R\roperationText\x120\n" +
+	"\toperation\x18\x14 \x03(\v2\x12.ember.v1.KeyValueR\toperation\x12\x1c\n" +
 	"\tunmatched\x18\a \x01(\bR\tunmatched\x12\x19\n" +
 	"\btrace_id\x18\b \x01(\tR\atraceId\x12\x17\n" +
 	"\aspan_id\x18\t \x01(\tR\x06spanId\x12#\n" +
@@ -1409,40 +1424,42 @@ var file_ember_v1_observation_proto_goTypes = []any{
 	(*RedactedAttribute)(nil), // 9: ember.v1.RedactedAttribute
 	(*RedactedEvent)(nil),     // 10: ember.v1.RedactedEvent
 	(*RedactedLink)(nil),      // 11: ember.v1.RedactedLink
-	(ValueType)(0),            // 12: ember.v1.ValueType
-	(*NumberBucket)(nil),      // 13: ember.v1.NumberBucket
-	(InvestigationReason)(0),  // 14: ember.v1.InvestigationReason
-	(EffectOutcome)(0),        // 15: ember.v1.EffectOutcome
-	(*SpanTiming)(nil),        // 16: ember.v1.SpanTiming
+	(*KeyValue)(nil),          // 12: ember.v1.KeyValue
+	(ValueType)(0),            // 13: ember.v1.ValueType
+	(*NumberBucket)(nil),      // 14: ember.v1.NumberBucket
+	(InvestigationReason)(0),  // 15: ember.v1.InvestigationReason
+	(EffectOutcome)(0),        // 16: ember.v1.EffectOutcome
+	(*SpanTiming)(nil),        // 17: ember.v1.SpanTiming
 }
 var file_ember_v1_observation_proto_depIdxs = []int32{
-	1,  // 0: ember.v1.Observation.global:type_name -> ember.v1.ObservedScope
-	1,  // 1: ember.v1.Observation.local:type_name -> ember.v1.ObservedScope
-	5,  // 2: ember.v1.Observation.facts:type_name -> ember.v1.ObservedFacts
-	6,  // 3: ember.v1.Observation.trace:type_name -> ember.v1.TraceTree
-	2,  // 4: ember.v1.ObservedScope.fields:type_name -> ember.v1.ObservedField
-	3,  // 5: ember.v1.ObservedScope.containers:type_name -> ember.v1.ObservedContainer
-	12, // 6: ember.v1.ObservedField.value_type:type_name -> ember.v1.ValueType
-	13, // 7: ember.v1.ObservedField.number:type_name -> ember.v1.NumberBucket
-	4,  // 8: ember.v1.ObservedContainer.keys:type_name -> ember.v1.ObservedKey
-	14, // 9: ember.v1.ObservedFacts.reason:type_name -> ember.v1.InvestigationReason
-	15, // 10: ember.v1.ObservedFacts.outcome:type_name -> ember.v1.EffectOutcome
-	7,  // 11: ember.v1.TraceTree.nodes:type_name -> ember.v1.TraceNode
-	16, // 12: ember.v1.TraceTree.timings:type_name -> ember.v1.SpanTiming
-	4,  // 13: ember.v1.TraceTree.dropped:type_name -> ember.v1.ObservedKey
-	9,  // 14: ember.v1.RedactedSpan.attributes:type_name -> ember.v1.RedactedAttribute
-	10, // 15: ember.v1.RedactedSpan.events:type_name -> ember.v1.RedactedEvent
-	11, // 16: ember.v1.RedactedSpan.links:type_name -> ember.v1.RedactedLink
-	9,  // 17: ember.v1.RedactedSpan.resource:type_name -> ember.v1.RedactedAttribute
-	12, // 18: ember.v1.RedactedAttribute.value_type:type_name -> ember.v1.ValueType
-	13, // 19: ember.v1.RedactedAttribute.number:type_name -> ember.v1.NumberBucket
-	9,  // 20: ember.v1.RedactedEvent.attributes:type_name -> ember.v1.RedactedAttribute
-	9,  // 21: ember.v1.RedactedLink.attributes:type_name -> ember.v1.RedactedAttribute
-	22, // [22:22] is the sub-list for method output_type
-	22, // [22:22] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	12, // 0: ember.v1.Observation.operation:type_name -> ember.v1.KeyValue
+	1,  // 1: ember.v1.Observation.global:type_name -> ember.v1.ObservedScope
+	1,  // 2: ember.v1.Observation.local:type_name -> ember.v1.ObservedScope
+	5,  // 3: ember.v1.Observation.facts:type_name -> ember.v1.ObservedFacts
+	6,  // 4: ember.v1.Observation.trace:type_name -> ember.v1.TraceTree
+	2,  // 5: ember.v1.ObservedScope.fields:type_name -> ember.v1.ObservedField
+	3,  // 6: ember.v1.ObservedScope.containers:type_name -> ember.v1.ObservedContainer
+	13, // 7: ember.v1.ObservedField.value_type:type_name -> ember.v1.ValueType
+	14, // 8: ember.v1.ObservedField.number:type_name -> ember.v1.NumberBucket
+	4,  // 9: ember.v1.ObservedContainer.keys:type_name -> ember.v1.ObservedKey
+	15, // 10: ember.v1.ObservedFacts.reason:type_name -> ember.v1.InvestigationReason
+	16, // 11: ember.v1.ObservedFacts.outcome:type_name -> ember.v1.EffectOutcome
+	7,  // 12: ember.v1.TraceTree.nodes:type_name -> ember.v1.TraceNode
+	17, // 13: ember.v1.TraceTree.timings:type_name -> ember.v1.SpanTiming
+	4,  // 14: ember.v1.TraceTree.dropped:type_name -> ember.v1.ObservedKey
+	9,  // 15: ember.v1.RedactedSpan.attributes:type_name -> ember.v1.RedactedAttribute
+	10, // 16: ember.v1.RedactedSpan.events:type_name -> ember.v1.RedactedEvent
+	11, // 17: ember.v1.RedactedSpan.links:type_name -> ember.v1.RedactedLink
+	9,  // 18: ember.v1.RedactedSpan.resource:type_name -> ember.v1.RedactedAttribute
+	13, // 19: ember.v1.RedactedAttribute.value_type:type_name -> ember.v1.ValueType
+	14, // 20: ember.v1.RedactedAttribute.number:type_name -> ember.v1.NumberBucket
+	9,  // 21: ember.v1.RedactedEvent.attributes:type_name -> ember.v1.RedactedAttribute
+	9,  // 22: ember.v1.RedactedLink.attributes:type_name -> ember.v1.RedactedAttribute
+	23, // [23:23] is the sub-list for method output_type
+	23, // [23:23] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_ember_v1_observation_proto_init() }

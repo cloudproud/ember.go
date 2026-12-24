@@ -113,7 +113,7 @@ func TestWasmRegistrationIsolation(t *testing.T) {
 	}
 	defer clear(reg)
 	raw, err := proto.Marshal(&emberpb.CaptureBatch{Items: []*emberpb.Capture{
-		{Item: &emberpb.Capture_Event{Event: &emberpb.Event{Source: "http", Operation: "GET /", Id: "private"}}},
+		{Item: &emberpb.Capture_Event{Event: &emberpb.Event{Source: "http", Operation: []*emberpb.KeyValue{{Key: "method", Value: "GET"}, {Key: "route", Value: "/"}}, Id: "private"}}},
 	}})
 	if err != nil {
 		t.Fatal(err)

@@ -260,6 +260,31 @@ func TestHTTPMappingVectors(t *testing.T) {
 	}
 }
 
+// operationText is the pairs of an event's or observation's operation as sent, KEY=VALUE each.
+func operationText(m interface{ GetOperation() []*emberpb.KeyValue }) string {
+	var out []string
+	for _, p := range m.GetOperation() {
+		out = append(out, p.Key+"="+p.Value)
+	}
+	return strings.Join(out, " ")
+}
+
+func TestMiddlewareEmptyPath(t *testing.T) {
+	var rec bytes.Buffer
+	c, err := New(t.Context(), Config{Service: "shop", Recorder: &rec})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, method := range []string{"GET", "CONNECT"} {
+		req := httptest.NewRequest("GET", "/", nil)
+		req.Method, req.URL.Path = method, "" // "GET http://shop.test HTTP/1.1", "CONNECT shop.test:443 HTTP/1.1"
+		c.Middleware(http.NotFoundHandler()).ServeHTTP(httptest.NewRecorder(), req)
+		if got, want := operationText(recorded(t, &rec)), "method="+method+" route=/"; got != want {
+			t.Fatalf("operation = %q, want %q", got, want)
+		}
+	}
+}
+
 func TestTraceParent(t *testing.T) {
 	const id = "4bf92f3577b34da6a3ce929d0e0e4736"
 	for _, tc := range []struct {
