@@ -90,8 +90,11 @@ from this repository sends one synthetic request and one span and waits for acce
 
 ## Redact values
 
-Secret fields such as passwords and tokens are removed before anything is sealed or sent, without any setting. Name
-other values to remove, or hash identities with a key only you hold:
+Secret fields are removed before anything is sealed or sent, without any setting: query parameters, headers, path
+values, body fields at any depth and span attributes whose name, or the name of a body field around them, contains
+`pass`, `pwd`, `secret`, `token`, `apikey`, `api_key`, `api-key`, `authorization`, `cookie` or `session`, in any case.
+Of the `Authorization` and `Cookie` headers only the length is captured. Name other values to remove, or hash
+identities with a key only you hold:
 
 | `ember.Config` | Environment | |
 |---|---|---|
@@ -104,13 +107,27 @@ EMBER_REDACT="query.*, !query.limit, header.referer, body.**.email"
 
 A rule is a path such as `query.q`, `header.referer`, `path.id`, `body.user.email` or, for spans, `span.url.full`.
 `*` matches any characters, `**.` any number of segments, and `!` keeps what a rule matches. The last matching rule
-wins. A removed value becomes `[redacted]`; field names stay. Route patterns, field names and span names are never
-redacted, so keep secrets out of them. Bodies other than JSON, forms and `multipart/form-data` have no fields: they stay
-whole unless a rule such as `body` or `body.**.email` removes them.
+wins. A removed value becomes `[redacted]`; field names stay. Route patterns, the paths of requests no route matches,
+field names and span names are never redacted, so keep secrets out of them. Bodies other than JSON, forms and
+`multipart/form-data` have no fields: they stay whole unless a rule such as `body` or `body.**.email` removes them.
+
+Values are judged by name, not by content. These need a rule when your service has them:
+
+| What can hold a secret | Rules |
+|---|---|
+| Names outside the list above | `*credential*`, `*private_key*`, `*access_key*`, `*signature*`, `*.jwt`, `*.otp` |
+| A generic name such as `value` (kept, unless a field around it is secret) | `body.credential.value` |
+| URLs | `header.referer`, `span.url.full`, `span.url.query`, `span.http.url`, `span.http.target` |
+| SQL text and error messages in spans | `span.db.query.text`, `span.db.statement`, `event.exception.*`, `span.status.message` |
+| Span attributes that hold a list of maps | the whole attribute, such as `span.app.items` |
+
+Name only what your service needs: Ember sees `[redacted]` for a value a rule removes, so it can no longer learn from
+it or detect an attack in it.
 
 With an identity key, principals, client addresses and actors become `HMAC-SHA256(key, "user:" + value)` (`address:`
 and `actor:` for the others) in hex, and headers that carry a client address are removed. Ember never receives the
-key; compute the same hash to find a user. A new key makes every identity new.
+key; compute the same hash to find a user. A new key makes every identity new. Without one, the sealed evidence holds
+these values as captured: set a key if `Config.Actor` reads a credential, such as `ActorCookie` with a session cookie.
 
 The configured value wins over the environment. `ember.New` refuses an identity key of the wrong length, an unreadable
 or empty key file and both key variables at once. Invalid rules (over the limits, or `!` without a path) are logged once
