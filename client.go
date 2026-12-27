@@ -4,15 +4,22 @@ import (
 	"context"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"unicode/utf8"
+
+	"github.com/cloudproud/ember.go/emberpb"
 )
 
 // Middleware owns a new state for each invocation, even on a reused context.
 type requestState struct {
 	principal atomic.Pointer[string]
 	actor     atomic.Pointer[string]
+
+	mu          sync.Mutex
+	fingerprint []*emberpb.KeyValue // sorted by key
 }
 
 type requestStateKey struct{}
@@ -39,6 +46,76 @@ func SetActor(ctx context.Context, actor string) {
 	if s, ok := ctx.Value(requestStateKey{}).(*requestState); ok {
 		s.actor.Store(&actor)
 	}
+}
+
+// Bounds of Event.fingerprint (docs/contract.md, "Client fingerprint").
+const (
+	maxFingerprint      = 32
+	maxFingerprintKey   = 64
+	maxFingerprintValue = 1024
+)
+
+// SetFingerprint records something the client's software shows of itself, such
+// as the version of your app, for the request whose context is ctx. The
+// platform groups requests by each pair separately, to find one client behind
+// many addresses. It receives the key as it is and the value as a keyed hash
+// and in the sealed evidence. A key is 1-64 of [a-z0-9._-] and not "caller", a
+// value 1-1024 bytes; other pairs are dropped. The last value of a key wins,
+// also over the tls.ja4 the SDK sets; of more than 32 pairs those with the
+// lowest keys are kept. Never pass what identifies a person. Call it from
+// handlers or middleware that Middleware wraps; outside such a request it does
+// nothing.
+func SetFingerprint(ctx context.Context, key, value string) {
+	if s, ok := ctx.Value(requestStateKey{}).(*requestState); ok {
+		s.setFingerprint(key, value)
+	}
+}
+
+func (s *requestState) setFingerprint(key, value string) {
+	if !validFingerprintKey(key) || value == "" || len(value) > maxFingerprintValue {
+		return
+	}
+	if value = validUTF8(value); len(value) > maxFingerprintValue {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i, found := slices.BinarySearchFunc(s.fingerprint, key, func(kv *emberpb.KeyValue, key string) int {
+		return strings.Compare(kv.Key, key)
+	})
+	if found {
+		s.fingerprint[i].Value = value
+		return
+	}
+	if i == maxFingerprint {
+		return
+	}
+	if len(s.fingerprint) == maxFingerprint {
+		s.fingerprint = s.fingerprint[:maxFingerprint-1]
+	}
+	s.fingerprint = slices.Insert(s.fingerprint, i, &emberpb.KeyValue{Key: key, Value: value})
+}
+
+// takeFingerprint returns the pairs; a later call of SetFingerprint cannot
+// change them.
+func (s *requestState) takeFingerprint() []*emberpb.KeyValue {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	pairs := s.fingerprint
+	s.fingerprint = nil
+	return pairs
+}
+
+func validFingerprintKey(key string) bool {
+	if key == "" || len(key) > maxFingerprintKey || key == "caller" {
+		return false
+	}
+	for _, c := range []byte(key) {
+		if !('a' <= c && c <= 'z' || '0' <= c && c <= '9' || c == '.' || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
 }
 
 // maxActorBytes caps Event.actor; a longer value is cut at a UTF-8 boundary.
@@ -127,18 +204,19 @@ func capActor(s string) string {
 }
 
 // clientAddress returns the address of the client that sent r, in canonical
-// form, or "" when r's peer address cannot be parsed. Forwarding headers are
-// set by whoever sends them, so they count only when the peer is a trusted
-// proxy: then the hops of RFC 7239 Forwarded (else X-Forwarded-For) are walked
-// from the nearest one back, and the first address outside the trusted
-// networks is the client. A hop that is not an address (`unknown`, an
-// obfuscated identifier) ends the walk at the last address read.
-func clientAddress(r *http.Request, trusted []netip.Prefix) string {
+// form, or "" when r's peer address cannot be parsed, and whether the peer is a
+// trusted proxy. Forwarding headers are set by whoever sends them, so they count
+// only when the peer is a trusted proxy: then the hops of RFC 7239 Forwarded
+// (else X-Forwarded-For) are walked from the nearest one back, and the first
+// address outside the trusted networks is the client. A hop that is not an
+// address (`unknown`, an obfuscated identifier) ends the walk at the last
+// address read.
+func clientAddress(r *http.Request, trusted []netip.Prefix) (address string, proxied bool) {
 	client, ok := parseAddr(r.RemoteAddr)
 	if !ok {
-		return ""
+		return "", false
 	}
-	if isTrusted(client, trusted) {
+	if proxied = isTrusted(client, trusted); proxied {
 		hops := forwardedFor(r.Header)
 		for i := len(hops) - 1; i >= 0; i-- {
 			a, ok := parseAddr(hops[i])
@@ -151,7 +229,7 @@ func clientAddress(r *http.Request, trusted []netip.Prefix) string {
 			}
 		}
 	}
-	return client.String()
+	return client.String(), proxied
 }
 
 func isTrusted(a netip.Addr, trusted []netip.Prefix) bool {

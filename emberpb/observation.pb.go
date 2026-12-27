@@ -53,7 +53,7 @@ type Observation struct {
 	TraceSampled bool   `protobuf:"varint,10,opt,name=trace_sampled,json=traceSampled,proto3" json:"trace_sampled,omitempty"`
 	// Keyed hashes of `Event.request`, `Event.principal`, `Event.client_address` and `Event.actor` under the domains
 	// `#request`, `#principal`, `#client_address` and `#actor` (docs/contract.md, "Hashing"); empty when the event
-	// carries none.
+	// carries none. Of a `trace` observation, `client_address_hash` is its root span's.
 	RequestHash       string `protobuf:"bytes,11,opt,name=request_hash,json=requestHash,proto3" json:"request_hash,omitempty"`
 	PrincipalHash     string `protobuf:"bytes,12,opt,name=principal_hash,json=principalHash,proto3" json:"principal_hash,omitempty"`
 	ClientAddressHash string `protobuf:"bytes,13,opt,name=client_address_hash,json=clientAddressHash,proto3" json:"client_address_hash,omitempty"`
@@ -69,7 +69,13 @@ type Observation struct {
 	// What investigation reads of the event's parts.
 	Facts *ObservedFacts `protobuf:"bytes,18,opt,name=facts,proto3" json:"facts,omitempty"`
 	// A `trace` observation only: the invocation's projected tree.
-	Trace         *TraceTree `protobuf:"bytes,19,opt,name=trace,proto3" json:"trace,omitempty"`
+	Trace *TraceTree `protobuf:"bytes,19,opt,name=trace,proto3" json:"trace,omitempty"`
+	// `Event.parent_span_id` of an `http` event without a span of its own, when it and `trace_id` are well-formed.
+	ParentSpanId string `protobuf:"bytes,21,opt,name=parent_span_id,json=parentSpanId,proto3" json:"parent_span_id,omitempty"`
+	// `Event.fingerprint` of an `http` event, or of a `trace` observation its root span's; by key.
+	Fingerprint []*ClientTrait `protobuf:"bytes,22,rep,name=fingerprint,proto3" json:"fingerprint,omitempty"`
+	// `Event.duration_us` of an `http` event; 0 when unknown or longer than a day.
+	DurationUs    uint64 `protobuf:"varint,23,opt,name=duration_us,json=durationUs,proto3" json:"duration_us,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -245,6 +251,80 @@ func (x *Observation) GetTrace() *TraceTree {
 	return nil
 }
 
+func (x *Observation) GetParentSpanId() string {
+	if x != nil {
+		return x.ParentSpanId
+	}
+	return ""
+}
+
+func (x *Observation) GetFingerprint() []*ClientTrait {
+	if x != nil {
+		return x.Fingerprint
+	}
+	return nil
+}
+
+func (x *Observation) GetDurationUs() uint64 {
+	if x != nil {
+		return x.DurationUs
+	}
+	return 0
+}
+
+// One pair of a client's fingerprint: the readable key, and the value keyed under `#fingerprint.` and the key.
+type ClientTrait struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Hash          string                 `protobuf:"bytes,2,opt,name=hash,proto3" json:"hash,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClientTrait) Reset() {
+	*x = ClientTrait{}
+	mi := &file_ember_v1_observation_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClientTrait) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClientTrait) ProtoMessage() {}
+
+func (x *ClientTrait) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_observation_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClientTrait.ProtoReflect.Descriptor instead.
+func (*ClientTrait) Descriptor() ([]byte, []int) {
+	return file_ember_v1_observation_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ClientTrait) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *ClientTrait) GetHash() string {
+	if x != nil {
+		return x.Hash
+	}
+	return ""
+}
+
 // Features of one scope, in extraction order.
 type ObservedScope struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -258,7 +338,7 @@ type ObservedScope struct {
 
 func (x *ObservedScope) Reset() {
 	*x = ObservedScope{}
-	mi := &file_ember_v1_observation_proto_msgTypes[1]
+	mi := &file_ember_v1_observation_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -270,7 +350,7 @@ func (x *ObservedScope) String() string {
 func (*ObservedScope) ProtoMessage() {}
 
 func (x *ObservedScope) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_observation_proto_msgTypes[1]
+	mi := &file_ember_v1_observation_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -283,7 +363,7 @@ func (x *ObservedScope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservedScope.ProtoReflect.Descriptor instead.
 func (*ObservedScope) Descriptor() ([]byte, []int) {
-	return file_ember_v1_observation_proto_rawDescGZIP(), []int{1}
+	return file_ember_v1_observation_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ObservedScope) GetFields() []*ObservedField {
@@ -331,7 +411,7 @@ type ObservedField struct {
 
 func (x *ObservedField) Reset() {
 	*x = ObservedField{}
-	mi := &file_ember_v1_observation_proto_msgTypes[2]
+	mi := &file_ember_v1_observation_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -343,7 +423,7 @@ func (x *ObservedField) String() string {
 func (*ObservedField) ProtoMessage() {}
 
 func (x *ObservedField) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_observation_proto_msgTypes[2]
+	mi := &file_ember_v1_observation_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -356,7 +436,7 @@ func (x *ObservedField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservedField.ProtoReflect.Descriptor instead.
 func (*ObservedField) Descriptor() ([]byte, []int) {
-	return file_ember_v1_observation_proto_rawDescGZIP(), []int{2}
+	return file_ember_v1_observation_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ObservedField) GetKey() string {
@@ -447,7 +527,7 @@ type ObservedContainer struct {
 
 func (x *ObservedContainer) Reset() {
 	*x = ObservedContainer{}
-	mi := &file_ember_v1_observation_proto_msgTypes[3]
+	mi := &file_ember_v1_observation_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -459,7 +539,7 @@ func (x *ObservedContainer) String() string {
 func (*ObservedContainer) ProtoMessage() {}
 
 func (x *ObservedContainer) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_observation_proto_msgTypes[3]
+	mi := &file_ember_v1_observation_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -472,7 +552,7 @@ func (x *ObservedContainer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservedContainer.ProtoReflect.Descriptor instead.
 func (*ObservedContainer) Descriptor() ([]byte, []int) {
-	return file_ember_v1_observation_proto_rawDescGZIP(), []int{3}
+	return file_ember_v1_observation_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ObservedContainer) GetKey() string {
@@ -500,7 +580,7 @@ type ObservedKey struct {
 
 func (x *ObservedKey) Reset() {
 	*x = ObservedKey{}
-	mi := &file_ember_v1_observation_proto_msgTypes[4]
+	mi := &file_ember_v1_observation_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -512,7 +592,7 @@ func (x *ObservedKey) String() string {
 func (*ObservedKey) ProtoMessage() {}
 
 func (x *ObservedKey) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_observation_proto_msgTypes[4]
+	mi := &file_ember_v1_observation_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -525,7 +605,7 @@ func (x *ObservedKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservedKey.ProtoReflect.Descriptor instead.
 func (*ObservedKey) Descriptor() ([]byte, []int) {
-	return file_ember_v1_observation_proto_rawDescGZIP(), []int{4}
+	return file_ember_v1_observation_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ObservedKey) GetName() string {
@@ -562,7 +642,7 @@ type ObservedFacts struct {
 
 func (x *ObservedFacts) Reset() {
 	*x = ObservedFacts{}
-	mi := &file_ember_v1_observation_proto_msgTypes[5]
+	mi := &file_ember_v1_observation_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -574,7 +654,7 @@ func (x *ObservedFacts) String() string {
 func (*ObservedFacts) ProtoMessage() {}
 
 func (x *ObservedFacts) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_observation_proto_msgTypes[5]
+	mi := &file_ember_v1_observation_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -587,7 +667,7 @@ func (x *ObservedFacts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservedFacts.ProtoReflect.Descriptor instead.
 func (*ObservedFacts) Descriptor() ([]byte, []int) {
-	return file_ember_v1_observation_proto_rawDescGZIP(), []int{5}
+	return file_ember_v1_observation_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ObservedFacts) GetReason() InvestigationReason {
@@ -641,7 +721,7 @@ type TraceTree struct {
 
 func (x *TraceTree) Reset() {
 	*x = TraceTree{}
-	mi := &file_ember_v1_observation_proto_msgTypes[6]
+	mi := &file_ember_v1_observation_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -653,7 +733,7 @@ func (x *TraceTree) String() string {
 func (*TraceTree) ProtoMessage() {}
 
 func (x *TraceTree) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_observation_proto_msgTypes[6]
+	mi := &file_ember_v1_observation_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -666,7 +746,7 @@ func (x *TraceTree) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TraceTree.ProtoReflect.Descriptor instead.
 func (*TraceTree) Descriptor() ([]byte, []int) {
-	return file_ember_v1_observation_proto_rawDescGZIP(), []int{6}
+	return file_ember_v1_observation_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *TraceTree) GetNodes() []*TraceNode {
@@ -701,7 +781,7 @@ type TraceNode struct {
 
 func (x *TraceNode) Reset() {
 	*x = TraceNode{}
-	mi := &file_ember_v1_observation_proto_msgTypes[7]
+	mi := &file_ember_v1_observation_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -713,7 +793,7 @@ func (x *TraceNode) String() string {
 func (*TraceNode) ProtoMessage() {}
 
 func (x *TraceNode) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_observation_proto_msgTypes[7]
+	mi := &file_ember_v1_observation_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -726,7 +806,7 @@ func (x *TraceNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TraceNode.ProtoReflect.Descriptor instead.
 func (*TraceNode) Descriptor() ([]byte, []int) {
-	return file_ember_v1_observation_proto_rawDescGZIP(), []int{7}
+	return file_ember_v1_observation_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *TraceNode) GetParent() uint32 {
@@ -799,14 +879,28 @@ type RedactedSpan struct {
 	DatabaseHash string `protobuf:"bytes,24,opt,name=database_hash,json=databaseHash,proto3" json:"database_hash,omitempty"`
 	// An INTERNAL span's name with identifier-like words replaced by placeholders, when it is 1-128 of
 	// [A-Za-z0-9_./{}:*$[]() -] without `://`; empty otherwise. For people: detection reads `name_hash`.
-	Name          string `protobuf:"bytes,25,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,25,opt,name=name,proto3" json:"name,omitempty"`
+	// A SERVER span's user as the service authenticated it (`enduser.id` or `user.id`), keyed under `#principal` like
+	// `Observation.principal_hash`; empty when the span names none, or two that differ, or a redacted one.
+	PrincipalHash string `protobuf:"bytes,26,opt,name=principal_hash,json=principalHash,proto3" json:"principal_hash,omitempty"`
+	// A SERVER span's session pseudonym (`ember.session`: 64 lowercase hex digits, never the credential), keyed under
+	// `#session`; empty otherwise.
+	SessionHash string `protobuf:"bytes,27,opt,name=session_hash,json=sessionHash,proto3" json:"session_hash,omitempty"`
+	// A SERVER span's client (`client.address` or `http.client_ip`), in the form an event names it, keyed under
+	// `#client_address` like `Observation.client_address_hash`; empty when the span names none, two that differ, a
+	// redacted one or one that is no IP address or the operator's pseudonym of one. A socket peer never counts: it may be
+	// a proxy.
+	ClientAddressHash string `protobuf:"bytes,28,opt,name=client_address_hash,json=clientAddressHash,proto3" json:"client_address_hash,omitempty"`
+	// A SERVER span's fingerprint of its client: the attributes `ember.fingerprint.KEY`, and `user_agent.original` as
+	// `http.user_agent`; by key, as an event's.
+	Fingerprint   []*ClientTrait `protobuf:"bytes,29,rep,name=fingerprint,proto3" json:"fingerprint,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RedactedSpan) Reset() {
 	*x = RedactedSpan{}
-	mi := &file_ember_v1_observation_proto_msgTypes[8]
+	mi := &file_ember_v1_observation_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -818,7 +912,7 @@ func (x *RedactedSpan) String() string {
 func (*RedactedSpan) ProtoMessage() {}
 
 func (x *RedactedSpan) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_observation_proto_msgTypes[8]
+	mi := &file_ember_v1_observation_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -831,7 +925,7 @@ func (x *RedactedSpan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedactedSpan.ProtoReflect.Descriptor instead.
 func (*RedactedSpan) Descriptor() ([]byte, []int) {
-	return file_ember_v1_observation_proto_rawDescGZIP(), []int{8}
+	return file_ember_v1_observation_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RedactedSpan) GetSchema() uint32 {
@@ -1009,6 +1103,34 @@ func (x *RedactedSpan) GetName() string {
 	return ""
 }
 
+func (x *RedactedSpan) GetPrincipalHash() string {
+	if x != nil {
+		return x.PrincipalHash
+	}
+	return ""
+}
+
+func (x *RedactedSpan) GetSessionHash() string {
+	if x != nil {
+		return x.SessionHash
+	}
+	return ""
+}
+
+func (x *RedactedSpan) GetClientAddressHash() string {
+	if x != nil {
+		return x.ClientAddressHash
+	}
+	return ""
+}
+
+func (x *RedactedSpan) GetFingerprint() []*ClientTrait {
+	if x != nil {
+		return x.Fingerprint
+	}
+	return nil
+}
+
 // An attribute: readable key and either a readable `value` (docs/contract.md, "Redacted spans": the route, the method,
 // the client selectors, `ember.job` and validated response measurements of a span, `service.name` of a resource) or a
 // keyed `hash` of the value (the string, or the protojson of any other value) with its traits. An attribute whose key
@@ -1033,7 +1155,7 @@ type RedactedAttribute struct {
 
 func (x *RedactedAttribute) Reset() {
 	*x = RedactedAttribute{}
-	mi := &file_ember_v1_observation_proto_msgTypes[9]
+	mi := &file_ember_v1_observation_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1045,7 +1167,7 @@ func (x *RedactedAttribute) String() string {
 func (*RedactedAttribute) ProtoMessage() {}
 
 func (x *RedactedAttribute) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_observation_proto_msgTypes[9]
+	mi := &file_ember_v1_observation_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1058,7 +1180,7 @@ func (x *RedactedAttribute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedactedAttribute.ProtoReflect.Descriptor instead.
 func (*RedactedAttribute) Descriptor() ([]byte, []int) {
-	return file_ember_v1_observation_proto_rawDescGZIP(), []int{9}
+	return file_ember_v1_observation_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RedactedAttribute) GetKey() string {
@@ -1131,7 +1253,7 @@ type RedactedEvent struct {
 
 func (x *RedactedEvent) Reset() {
 	*x = RedactedEvent{}
-	mi := &file_ember_v1_observation_proto_msgTypes[10]
+	mi := &file_ember_v1_observation_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1143,7 +1265,7 @@ func (x *RedactedEvent) String() string {
 func (*RedactedEvent) ProtoMessage() {}
 
 func (x *RedactedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_observation_proto_msgTypes[10]
+	mi := &file_ember_v1_observation_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1156,7 +1278,7 @@ func (x *RedactedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedactedEvent.ProtoReflect.Descriptor instead.
 func (*RedactedEvent) Descriptor() ([]byte, []int) {
-	return file_ember_v1_observation_proto_rawDescGZIP(), []int{10}
+	return file_ember_v1_observation_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RedactedEvent) GetTimeUnixNano() uint64 {
@@ -1202,7 +1324,7 @@ type RedactedLink struct {
 
 func (x *RedactedLink) Reset() {
 	*x = RedactedLink{}
-	mi := &file_ember_v1_observation_proto_msgTypes[11]
+	mi := &file_ember_v1_observation_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1214,7 +1336,7 @@ func (x *RedactedLink) String() string {
 func (*RedactedLink) ProtoMessage() {}
 
 func (x *RedactedLink) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_observation_proto_msgTypes[11]
+	mi := &file_ember_v1_observation_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1227,7 +1349,7 @@ func (x *RedactedLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedactedLink.ProtoReflect.Descriptor instead.
 func (*RedactedLink) Descriptor() ([]byte, []int) {
-	return file_ember_v1_observation_proto_rawDescGZIP(), []int{11}
+	return file_ember_v1_observation_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RedactedLink) GetTraceId() []byte {
@@ -1276,7 +1398,7 @@ var File_ember_v1_observation_proto protoreflect.FileDescriptor
 
 const file_ember_v1_observation_proto_rawDesc = "" +
 	"\n" +
-	"\x1aember/v1/observation.proto\x12\bember.v1\x1a\x14ember/v1/event.proto\x1a\x15ember/v1/report.proto\"\xc9\x05\n" +
+	"\x1aember/v1/observation.proto\x12\bember.v1\x1a\x14ember/v1/event.proto\x1a\x15ember/v1/report.proto\"\xc9\x06\n" +
 	"\vObservation\x12\x16\n" +
 	"\x06schema\x18\x01 \x01(\rR\x06schema\x12\x1e\n" +
 	"\vhash_key_id\x18\x02 \x01(\tR\thashKeyId\x12\x19\n" +
@@ -1299,7 +1421,14 @@ const file_ember_v1_observation_proto_rawDesc = "" +
 	"\x06global\x18\x10 \x01(\v2\x17.ember.v1.ObservedScopeR\x06global\x12-\n" +
 	"\x05local\x18\x11 \x01(\v2\x17.ember.v1.ObservedScopeR\x05local\x12-\n" +
 	"\x05facts\x18\x12 \x01(\v2\x17.ember.v1.ObservedFactsR\x05facts\x12)\n" +
-	"\x05trace\x18\x13 \x01(\v2\x13.ember.v1.TraceTreeR\x05trace\"}\n" +
+	"\x05trace\x18\x13 \x01(\v2\x13.ember.v1.TraceTreeR\x05trace\x12$\n" +
+	"\x0eparent_span_id\x18\x15 \x01(\tR\fparentSpanId\x127\n" +
+	"\vfingerprint\x18\x16 \x03(\v2\x15.ember.v1.ClientTraitR\vfingerprint\x12\x1f\n" +
+	"\vduration_us\x18\x17 \x01(\x04R\n" +
+	"durationUs\"3\n" +
+	"\vClientTrait\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
+	"\x04hash\x18\x02 \x01(\tR\x04hash\"}\n" +
 	"\rObservedScope\x12/\n" +
 	"\x06fields\x18\x01 \x03(\v2\x17.ember.v1.ObservedFieldR\x06fields\x12;\n" +
 	"\n" +
@@ -1339,7 +1468,7 @@ const file_ember_v1_observation_proto_rawDesc = "" +
 	"\tTraceNode\x12\x16\n" +
 	"\x06parent\x18\x01 \x01(\rR\x06parent\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\rR\x06status\"\xc0\a\n" +
+	"\x06status\x18\x03 \x01(\rR\x06status\"\xf3\b\n" +
 	"\fRedactedSpan\x12\x16\n" +
 	"\x06schema\x18\x01 \x01(\rR\x06schema\x12\x1e\n" +
 	"\vhash_key_id\x18\x02 \x01(\tR\thashKeyId\x12\x19\n" +
@@ -1369,7 +1498,11 @@ const file_ember_v1_observation_proto_rawDesc = "" +
 	"\x13dropped_links_count\x18\x16 \x01(\rR\x11droppedLinksCount\x12\x1b\n" +
 	"\tpeer_hash\x18\x17 \x01(\tR\bpeerHash\x12#\n" +
 	"\rdatabase_hash\x18\x18 \x01(\tR\fdatabaseHash\x12\x12\n" +
-	"\x04name\x18\x19 \x01(\tR\x04name\"\x8e\x02\n" +
+	"\x04name\x18\x19 \x01(\tR\x04name\x12%\n" +
+	"\x0eprincipal_hash\x18\x1a \x01(\tR\rprincipalHash\x12!\n" +
+	"\fsession_hash\x18\x1b \x01(\tR\vsessionHash\x12.\n" +
+	"\x13client_address_hash\x18\x1c \x01(\tR\x11clientAddressHash\x127\n" +
+	"\vfingerprint\x18\x1d \x03(\v2\x15.ember.v1.ClientTraitR\vfingerprint\"\x8e\x02\n" +
 	"\x11RedactedAttribute\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x19\n" +
 	"\x05value\x18\x02 \x01(\tH\x00R\x05value\x88\x01\x01\x12\x12\n" +
@@ -1410,56 +1543,59 @@ func file_ember_v1_observation_proto_rawDescGZIP() []byte {
 	return file_ember_v1_observation_proto_rawDescData
 }
 
-var file_ember_v1_observation_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_ember_v1_observation_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_ember_v1_observation_proto_goTypes = []any{
 	(*Observation)(nil),       // 0: ember.v1.Observation
-	(*ObservedScope)(nil),     // 1: ember.v1.ObservedScope
-	(*ObservedField)(nil),     // 2: ember.v1.ObservedField
-	(*ObservedContainer)(nil), // 3: ember.v1.ObservedContainer
-	(*ObservedKey)(nil),       // 4: ember.v1.ObservedKey
-	(*ObservedFacts)(nil),     // 5: ember.v1.ObservedFacts
-	(*TraceTree)(nil),         // 6: ember.v1.TraceTree
-	(*TraceNode)(nil),         // 7: ember.v1.TraceNode
-	(*RedactedSpan)(nil),      // 8: ember.v1.RedactedSpan
-	(*RedactedAttribute)(nil), // 9: ember.v1.RedactedAttribute
-	(*RedactedEvent)(nil),     // 10: ember.v1.RedactedEvent
-	(*RedactedLink)(nil),      // 11: ember.v1.RedactedLink
-	(*KeyValue)(nil),          // 12: ember.v1.KeyValue
-	(ValueType)(0),            // 13: ember.v1.ValueType
-	(*NumberBucket)(nil),      // 14: ember.v1.NumberBucket
-	(InvestigationReason)(0),  // 15: ember.v1.InvestigationReason
-	(EffectOutcome)(0),        // 16: ember.v1.EffectOutcome
-	(*SpanTiming)(nil),        // 17: ember.v1.SpanTiming
+	(*ClientTrait)(nil),       // 1: ember.v1.ClientTrait
+	(*ObservedScope)(nil),     // 2: ember.v1.ObservedScope
+	(*ObservedField)(nil),     // 3: ember.v1.ObservedField
+	(*ObservedContainer)(nil), // 4: ember.v1.ObservedContainer
+	(*ObservedKey)(nil),       // 5: ember.v1.ObservedKey
+	(*ObservedFacts)(nil),     // 6: ember.v1.ObservedFacts
+	(*TraceTree)(nil),         // 7: ember.v1.TraceTree
+	(*TraceNode)(nil),         // 8: ember.v1.TraceNode
+	(*RedactedSpan)(nil),      // 9: ember.v1.RedactedSpan
+	(*RedactedAttribute)(nil), // 10: ember.v1.RedactedAttribute
+	(*RedactedEvent)(nil),     // 11: ember.v1.RedactedEvent
+	(*RedactedLink)(nil),      // 12: ember.v1.RedactedLink
+	(*KeyValue)(nil),          // 13: ember.v1.KeyValue
+	(ValueType)(0),            // 14: ember.v1.ValueType
+	(*NumberBucket)(nil),      // 15: ember.v1.NumberBucket
+	(InvestigationReason)(0),  // 16: ember.v1.InvestigationReason
+	(EffectOutcome)(0),        // 17: ember.v1.EffectOutcome
+	(*SpanTiming)(nil),        // 18: ember.v1.SpanTiming
 }
 var file_ember_v1_observation_proto_depIdxs = []int32{
-	12, // 0: ember.v1.Observation.operation:type_name -> ember.v1.KeyValue
-	1,  // 1: ember.v1.Observation.global:type_name -> ember.v1.ObservedScope
-	1,  // 2: ember.v1.Observation.local:type_name -> ember.v1.ObservedScope
-	5,  // 3: ember.v1.Observation.facts:type_name -> ember.v1.ObservedFacts
-	6,  // 4: ember.v1.Observation.trace:type_name -> ember.v1.TraceTree
-	2,  // 5: ember.v1.ObservedScope.fields:type_name -> ember.v1.ObservedField
-	3,  // 6: ember.v1.ObservedScope.containers:type_name -> ember.v1.ObservedContainer
-	13, // 7: ember.v1.ObservedField.value_type:type_name -> ember.v1.ValueType
-	14, // 8: ember.v1.ObservedField.number:type_name -> ember.v1.NumberBucket
-	4,  // 9: ember.v1.ObservedContainer.keys:type_name -> ember.v1.ObservedKey
-	15, // 10: ember.v1.ObservedFacts.reason:type_name -> ember.v1.InvestigationReason
-	16, // 11: ember.v1.ObservedFacts.outcome:type_name -> ember.v1.EffectOutcome
-	7,  // 12: ember.v1.TraceTree.nodes:type_name -> ember.v1.TraceNode
-	17, // 13: ember.v1.TraceTree.timings:type_name -> ember.v1.SpanTiming
-	4,  // 14: ember.v1.TraceTree.dropped:type_name -> ember.v1.ObservedKey
-	9,  // 15: ember.v1.RedactedSpan.attributes:type_name -> ember.v1.RedactedAttribute
-	10, // 16: ember.v1.RedactedSpan.events:type_name -> ember.v1.RedactedEvent
-	11, // 17: ember.v1.RedactedSpan.links:type_name -> ember.v1.RedactedLink
-	9,  // 18: ember.v1.RedactedSpan.resource:type_name -> ember.v1.RedactedAttribute
-	13, // 19: ember.v1.RedactedAttribute.value_type:type_name -> ember.v1.ValueType
-	14, // 20: ember.v1.RedactedAttribute.number:type_name -> ember.v1.NumberBucket
-	9,  // 21: ember.v1.RedactedEvent.attributes:type_name -> ember.v1.RedactedAttribute
-	9,  // 22: ember.v1.RedactedLink.attributes:type_name -> ember.v1.RedactedAttribute
-	23, // [23:23] is the sub-list for method output_type
-	23, // [23:23] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	13, // 0: ember.v1.Observation.operation:type_name -> ember.v1.KeyValue
+	2,  // 1: ember.v1.Observation.global:type_name -> ember.v1.ObservedScope
+	2,  // 2: ember.v1.Observation.local:type_name -> ember.v1.ObservedScope
+	6,  // 3: ember.v1.Observation.facts:type_name -> ember.v1.ObservedFacts
+	7,  // 4: ember.v1.Observation.trace:type_name -> ember.v1.TraceTree
+	1,  // 5: ember.v1.Observation.fingerprint:type_name -> ember.v1.ClientTrait
+	3,  // 6: ember.v1.ObservedScope.fields:type_name -> ember.v1.ObservedField
+	4,  // 7: ember.v1.ObservedScope.containers:type_name -> ember.v1.ObservedContainer
+	14, // 8: ember.v1.ObservedField.value_type:type_name -> ember.v1.ValueType
+	15, // 9: ember.v1.ObservedField.number:type_name -> ember.v1.NumberBucket
+	5,  // 10: ember.v1.ObservedContainer.keys:type_name -> ember.v1.ObservedKey
+	16, // 11: ember.v1.ObservedFacts.reason:type_name -> ember.v1.InvestigationReason
+	17, // 12: ember.v1.ObservedFacts.outcome:type_name -> ember.v1.EffectOutcome
+	8,  // 13: ember.v1.TraceTree.nodes:type_name -> ember.v1.TraceNode
+	18, // 14: ember.v1.TraceTree.timings:type_name -> ember.v1.SpanTiming
+	5,  // 15: ember.v1.TraceTree.dropped:type_name -> ember.v1.ObservedKey
+	10, // 16: ember.v1.RedactedSpan.attributes:type_name -> ember.v1.RedactedAttribute
+	11, // 17: ember.v1.RedactedSpan.events:type_name -> ember.v1.RedactedEvent
+	12, // 18: ember.v1.RedactedSpan.links:type_name -> ember.v1.RedactedLink
+	10, // 19: ember.v1.RedactedSpan.resource:type_name -> ember.v1.RedactedAttribute
+	1,  // 20: ember.v1.RedactedSpan.fingerprint:type_name -> ember.v1.ClientTrait
+	14, // 21: ember.v1.RedactedAttribute.value_type:type_name -> ember.v1.ValueType
+	15, // 22: ember.v1.RedactedAttribute.number:type_name -> ember.v1.NumberBucket
+	10, // 23: ember.v1.RedactedEvent.attributes:type_name -> ember.v1.RedactedAttribute
+	10, // 24: ember.v1.RedactedLink.attributes:type_name -> ember.v1.RedactedAttribute
+	25, // [25:25] is the sub-list for method output_type
+	25, // [25:25] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_ember_v1_observation_proto_init() }
@@ -1469,15 +1605,15 @@ func file_ember_v1_observation_proto_init() {
 	}
 	file_ember_v1_event_proto_init()
 	file_ember_v1_report_proto_init()
-	file_ember_v1_observation_proto_msgTypes[2].OneofWrappers = []any{}
-	file_ember_v1_observation_proto_msgTypes[9].OneofWrappers = []any{}
+	file_ember_v1_observation_proto_msgTypes[3].OneofWrappers = []any{}
+	file_ember_v1_observation_proto_msgTypes[10].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ember_v1_observation_proto_rawDesc), len(file_ember_v1_observation_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

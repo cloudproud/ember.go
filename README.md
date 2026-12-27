@@ -9,13 +9,16 @@ telemetry, not requests.
 From your service's module with Go 1.25 or newer:
 
 ```sh
-go get github.com/cloudproud/ember.go@v0.6.0
+go get github.com/cloudproud/ember.go@v0.7.0
 ```
 
 The SDK embeds the sealing module and runs it with [wazero](https://wazero.io/). No cgo, C compiler, Rust
 toolchain or separate downloads are required. You can build with `CGO_ENABLED=0 go build ./...`.
 
 Upgrading from v0.1.0? Remove the SDK's `CGO_LDFLAGS` and archive download unless you opt into native sealing.
+
+Upgrading from v0.6.0? No code changes are needed. Events now also carry the request's duration, the caller's span id and,
+if you set it up, a [client fingerprint](#recognize-clients-that-change-address).
 
 ## Capture requests
 
@@ -87,6 +90,49 @@ or the environment variable `EMBER_API_URL`; the configured value wins. It follo
 
 With a disposable service and a private key file, `EMBER_SERVICE=shop EMBER_KEY_FILE=/etc/ember/shop.key go run ./cmd/smoke`
 from this repository sends one synthetic request and one span and waits for acceptance.
+
+## Recognize clients that change address
+
+A scanner that changes its address often keeps its software. Ember compares what that software shows of itself, each
+item separately. It receives every value as a keyed hash and inside the sealed evidence. The event of a request carries:
+
+| Key | Value |
+|---|---|
+| `http.user_agent` | The `User-Agent` header, taken from the captured headers. |
+| `tls.ja4` | The [JA4](https://github.com/FoxIO-LLC/ja4/blob/main/technical_details/JA4.md) digest of the client's TLS handshake, once you set it up as below. |
+| Your own | What you pass to `ember.SetFingerprint`. |
+
+The event also carries how long the handler took and, when no route matched, the path the client asked for. The order of the
+request's headers, which other Ember SDKs send, is missing: `net/http` does not keep it.
+
+**Behind a proxy that ends TLS**, name the header in which it puts the digest. It counts only from a trusted proxy, and
+the proxy must overwrite what a client sends under that name:
+
+```go
+client, err := ember.New(ctx, ember.Config{Service: "shop", Key: key,
+    TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
+    JA4Header:      "Client-JA4"})
+```
+
+**When clients connect to the service itself over TLS**, let the server compute the digest:
+
+```go
+srv := &http.Server{Addr: ":8443", Handler: client.Middleware(http.DefaultServeMux)}
+ember.FingerprintTLS(srv) // after setting srv.TLSConfig and srv.ConnContext
+err := srv.ListenAndServeTLS("cert.pem", "key.pem")
+```
+
+**Add what you know** of the client's software in a handler, never what identifies a person:
+
+```go
+ember.SetFingerprint(r.Context(), "app.version", r.Header.Get("X-App-Version"))
+```
+
+A key is 1–64 of `a-z0-9._-`, a value 1–1024 bytes; other pairs are dropped. The last value of a key wins, and an event
+keeps at most 32 pairs.
+
+To send none of this, set `Redact` or `EMBER_REDACT` to `fingerprint, header.user-agent`, with `header.client-ja4` for a
+header you named. `fingerprint.app.version` removes one pair.
 
 ## Redact values
 
@@ -160,11 +206,11 @@ not on the request path. Sealing failures drop the batch; no runtime sends unsea
 On Linux x86-64 with glibc and a C compiler, download the archive for the installed SDK version:
 
 ```sh
-mkdir -p .ember/v0.6.0
-curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.6.0/libedge_core-linux-amd64.a \
-  -o .ember/v0.6.0/libedge_core.a
+mkdir -p .ember/v0.7.0
+curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.7.0/libedge_core-linux-amd64.a \
+  -o .ember/v0.7.0/libedge_core.a
 export CGO_ENABLED=1
-export CGO_LDFLAGS="-L$PWD/.ember/v0.6.0 ${CGO_LDFLAGS:-}"
+export CGO_LDFLAGS="-L$PWD/.ember/v0.7.0 ${CGO_LDFLAGS:-}"
 go build -tags ember_native ./...
 ```
 

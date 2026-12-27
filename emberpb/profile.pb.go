@@ -70,7 +70,8 @@ func (Codec) EnumDescriptor() ([]byte, []int) {
 
 type Manifest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Bundle schema; currently 6 (unsigned, the manifest framed directly).
+	// Bundle schema; currently 7 (unsigned, the manifest framed directly). 6 is read too: it lacks
+	// `ContainerModel.open_names`.
 	Schema  uint32 `protobuf:"varint,1,opt,name=schema,proto3" json:"schema,omitempty"`
 	Version string `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
 	// Id of the node the profile belongs to (a UUID in canonical text form).
@@ -370,8 +371,10 @@ func (x *DetectConfig) GetObservedMaxChars() uint32 {
 type Section struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Must equal the manifest's `SectionRef.name`.
-	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Scope         *Scope `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
+	Name  string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Scope *Scope `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
+	// Of the "*" section of a `sequence` profile only.
+	Sequences     *Sequences `protobuf:"bytes,3,opt,name=sequences,proto3" json:"sequences,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -416,6 +419,13 @@ func (x *Section) GetName() string {
 func (x *Section) GetScope() *Scope {
 	if x != nil {
 		return x.Scope
+	}
+	return nil
+}
+
+func (x *Section) GetSequences() *Sequences {
+	if x != nil {
+		return x.Sequences
 	}
 	return nil
 }
@@ -1139,9 +1149,11 @@ type ContainerModel struct {
 	Key   string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	N     uint64                 `protobuf:"varint,2,opt,name=n,proto3" json:"n,omitempty"`
 	// Sorted by name.
-	Keys          []*ContainerKey `protobuf:"bytes,3,rep,name=keys,proto3" json:"keys,omitempty"`
-	Open          bool            `protobuf:"varint,4,opt,name=open,proto3" json:"open,omitempty"`
-	UnseenMass    float64         `protobuf:"fixed64,5,opt,name=unseen_mass,json=unseenMass,proto3" json:"unseen_mass,omitempty"`
+	Keys       []*ContainerKey `protobuf:"bytes,3,rep,name=keys,proto3" json:"keys,omitempty"`
+	Open       bool            `protobuf:"varint,4,opt,name=open,proto3" json:"open,omitempty"`
+	UnseenMass float64         `protobuf:"fixed64,5,opt,name=unseen_mass,json=unseenMass,proto3" json:"unseen_mass,omitempty"`
+	// Accepts unseen keys that name an INTERNAL span; only of `span#seen` and `link#seen`.
+	OpenNames     bool `protobuf:"varint,6,opt,name=open_names,json=openNames,proto3" json:"open_names,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1211,6 +1223,13 @@ func (x *ContainerModel) GetUnseenMass() float64 {
 	return 0
 }
 
+func (x *ContainerModel) GetOpenNames() bool {
+	if x != nil {
+		return x.OpenNames
+	}
+	return false
+}
+
 type ContainerKey struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -1275,7 +1294,7 @@ var File_ember_v1_profile_proto protoreflect.FileDescriptor
 
 const file_ember_v1_profile_proto_rawDesc = "" +
 	"\n" +
-	"\x16ember/v1/profile.proto\x12\bember.v1\x1a\x15ember/v1/report.proto\"\xa1\x02\n" +
+	"\x16ember/v1/profile.proto\x12\bember.v1\x1a\x15ember/v1/report.proto\x1a\x17ember/v1/sequence.proto\"\xa1\x02\n" +
 	"\bManifest\x12\x16\n" +
 	"\x06schema\x18\x01 \x01(\rR\x06schema\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x12\n" +
@@ -1303,10 +1322,11 @@ const file_ember_v1_profile_proto_rawDesc = "" +
 	"\x10length_tolerance\x18\x05 \x01(\x01R\x0flengthTolerance\x12,\n" +
 	"\x12required_key_ratio\x18\x06 \x01(\x01R\x10requiredKeyRatio\x12!\n" +
 	"\fmax_findings\x18\a \x01(\rR\vmaxFindings\x12,\n" +
-	"\x12observed_max_chars\x18\b \x01(\rR\x10observedMaxChars\"D\n" +
+	"\x12observed_max_chars\x18\b \x01(\rR\x10observedMaxChars\"w\n" +
 	"\aSection\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12%\n" +
-	"\x05scope\x18\x02 \x01(\v2\x0f.ember.v1.ScopeR\x05scope\"}\n" +
+	"\x05scope\x18\x02 \x01(\v2\x0f.ember.v1.ScopeR\x05scope\x121\n" +
+	"\tsequences\x18\x03 \x01(\v2\x13.ember.v1.SequencesR\tsequences\"}\n" +
 	"\x05Scope\x12\f\n" +
 	"\x01n\x18\x01 \x01(\x04R\x01n\x12,\n" +
 	"\x06fields\x18\x02 \x03(\v2\x14.ember.v1.FieldModelR\x06fields\x128\n" +
@@ -1360,14 +1380,16 @@ const file_ember_v1_profile_proto_rawDesc = "" +
 	"\abuckets\x18\x02 \x03(\rR\abuckets\x12\x16\n" +
 	"\x06counts\x18\x03 \x03(\rR\x06counts\x12\x1c\n" +
 	"\tthreshold\x18\x04 \x01(\x01R\tthreshold\x12\x10\n" +
-	"\x03p50\x18\x05 \x01(\x01R\x03p50\"\x91\x01\n" +
+	"\x03p50\x18\x05 \x01(\x01R\x03p50\"\xb0\x01\n" +
 	"\x0eContainerModel\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\f\n" +
 	"\x01n\x18\x02 \x01(\x04R\x01n\x12*\n" +
 	"\x04keys\x18\x03 \x03(\v2\x16.ember.v1.ContainerKeyR\x04keys\x12\x12\n" +
 	"\x04open\x18\x04 \x01(\bR\x04open\x12\x1f\n" +
 	"\vunseen_mass\x18\x05 \x01(\x01R\n" +
-	"unseenMass\"[\n" +
+	"unseenMass\x12\x1d\n" +
+	"\n" +
+	"open_names\x18\x06 \x01(\bR\topenNames\"[\n" +
 	"\fContainerKey\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\apresent\x18\x02 \x01(\x04R\apresent\x12\x1d\n" +
@@ -1411,36 +1433,38 @@ var file_ember_v1_profile_proto_goTypes = []any{
 	(*NgramModel)(nil),     // 14: ember.v1.NgramModel
 	(*ContainerModel)(nil), // 15: ember.v1.ContainerModel
 	(*ContainerKey)(nil),   // 16: ember.v1.ContainerKey
-	(*TypeCount)(nil),      // 17: ember.v1.TypeCount
-	(*ValueCount)(nil),     // 18: ember.v1.ValueCount
+	(*Sequences)(nil),      // 17: ember.v1.Sequences
+	(*TypeCount)(nil),      // 18: ember.v1.TypeCount
+	(*ValueCount)(nil),     // 19: ember.v1.ValueCount
 }
 var file_ember_v1_profile_proto_depIdxs = []int32{
 	3,  // 0: ember.v1.Manifest.config:type_name -> ember.v1.DetectConfig
 	2,  // 1: ember.v1.Manifest.sections:type_name -> ember.v1.SectionRef
 	0,  // 2: ember.v1.SectionRef.codec:type_name -> ember.v1.Codec
 	5,  // 3: ember.v1.Section.scope:type_name -> ember.v1.Scope
-	6,  // 4: ember.v1.Scope.fields:type_name -> ember.v1.FieldModel
-	15, // 5: ember.v1.Scope.containers:type_name -> ember.v1.ContainerModel
-	17, // 6: ember.v1.FieldModel.types:type_name -> ember.v1.TypeCount
-	7,  // 7: ember.v1.FieldModel.learning:type_name -> ember.v1.Empty
-	7,  // 8: ember.v1.FieldModel.structure:type_name -> ember.v1.Empty
-	8,  // 9: ember.v1.FieldModel.enum_model:type_name -> ember.v1.EnumModel
-	9,  // 10: ember.v1.FieldModel.numeric:type_name -> ember.v1.NumericModel
-	12, // 11: ember.v1.FieldModel.token:type_name -> ember.v1.TokenModel
-	13, // 12: ember.v1.FieldModel.free_text:type_name -> ember.v1.FreeTextModel
-	18, // 13: ember.v1.EnumModel.values:type_name -> ember.v1.ValueCount
-	18, // 14: ember.v1.TokenModel.shapes:type_name -> ember.v1.ValueCount
-	10, // 15: ember.v1.TokenModel.length:type_name -> ember.v1.LengthRange
-	11, // 16: ember.v1.TokenModel.chars:type_name -> ember.v1.CharClasses
-	10, // 17: ember.v1.FreeTextModel.length:type_name -> ember.v1.LengthRange
-	11, // 18: ember.v1.FreeTextModel.chars:type_name -> ember.v1.CharClasses
-	14, // 19: ember.v1.FreeTextModel.ngrams:type_name -> ember.v1.NgramModel
-	16, // 20: ember.v1.ContainerModel.keys:type_name -> ember.v1.ContainerKey
-	21, // [21:21] is the sub-list for method output_type
-	21, // [21:21] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	17, // 4: ember.v1.Section.sequences:type_name -> ember.v1.Sequences
+	6,  // 5: ember.v1.Scope.fields:type_name -> ember.v1.FieldModel
+	15, // 6: ember.v1.Scope.containers:type_name -> ember.v1.ContainerModel
+	18, // 7: ember.v1.FieldModel.types:type_name -> ember.v1.TypeCount
+	7,  // 8: ember.v1.FieldModel.learning:type_name -> ember.v1.Empty
+	7,  // 9: ember.v1.FieldModel.structure:type_name -> ember.v1.Empty
+	8,  // 10: ember.v1.FieldModel.enum_model:type_name -> ember.v1.EnumModel
+	9,  // 11: ember.v1.FieldModel.numeric:type_name -> ember.v1.NumericModel
+	12, // 12: ember.v1.FieldModel.token:type_name -> ember.v1.TokenModel
+	13, // 13: ember.v1.FieldModel.free_text:type_name -> ember.v1.FreeTextModel
+	19, // 14: ember.v1.EnumModel.values:type_name -> ember.v1.ValueCount
+	19, // 15: ember.v1.TokenModel.shapes:type_name -> ember.v1.ValueCount
+	10, // 16: ember.v1.TokenModel.length:type_name -> ember.v1.LengthRange
+	11, // 17: ember.v1.TokenModel.chars:type_name -> ember.v1.CharClasses
+	10, // 18: ember.v1.FreeTextModel.length:type_name -> ember.v1.LengthRange
+	11, // 19: ember.v1.FreeTextModel.chars:type_name -> ember.v1.CharClasses
+	14, // 20: ember.v1.FreeTextModel.ngrams:type_name -> ember.v1.NgramModel
+	16, // 21: ember.v1.ContainerModel.keys:type_name -> ember.v1.ContainerKey
+	22, // [22:22] is the sub-list for method output_type
+	22, // [22:22] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_ember_v1_profile_proto_init() }
@@ -1449,6 +1473,7 @@ func file_ember_v1_profile_proto_init() {
 		return
 	}
 	file_ember_v1_report_proto_init()
+	file_ember_v1_sequence_proto_init()
 	file_ember_v1_profile_proto_msgTypes[5].OneofWrappers = []any{
 		(*FieldModel_Learning)(nil),
 		(*FieldModel_Structure)(nil),

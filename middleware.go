@@ -38,18 +38,23 @@ const httpSource = "http"
 // trace and span ids, which join it to the span TraceClient exports, and the
 // span gets the matched route as http.route, which the server span's creator
 // cannot know and the platform needs to analyze the trace. Handlers
-// call SetPrincipal with the principal they authenticated, and SetActor with
-// the actor when Config.Actor cannot read it from the request.
+// call SetPrincipal with the principal they authenticated, SetActor with
+// the actor when Config.Actor cannot read it from the request, and
+// SetFingerprint with what else they know of the client's software. The order of
+// the request's headers is not sent: net/http does not tell it.
 func (c *Client) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		headers := headerPairs(r)
 		query := parseQuery(r.URL.RawQuery)
-		traceID, spanID, sampled := traceContext(r)
-		client := clientAddress(r, c.cfg.TrustedProxies)
+		traceID, spanID, parentSpanID, sampled := traceContext(r)
+		client, proxied := clientAddress(r, c.cfg.TrustedProxies)
 		actor := c.cfg.Actor.received(r, client)
 
 		state := &requestState{}
+		if digest := c.receivedJA4(r, proxied); digest != "" {
+			state.setFingerprint("tls.ja4", digest)
+		}
 		r2 := r.WithContext(context.WithValue(r.Context(), requestStateKey{}, state))
 		id := r.Header.Get("X-Request-Id")
 		if id == "" {
@@ -73,6 +78,7 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 		returned := false
 		// Deferred, so a panicking handler's request is captured too; the panic continues.
 		defer func() {
+			duration := time.Since(start)
 			status := rec.status
 			if status == 0 {
 				status = http.StatusOK
@@ -119,6 +125,7 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 				Ts:           start.UnixMilli(),
 				TraceId:      traceID,
 				SpanId:       spanID,
+				ParentSpanId: parentSpanID,
 				TraceSampled: sampled,
 				Source:       httpSource,
 				Operation: []*emberpb.KeyValue{
@@ -131,6 +138,8 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 				ClientAddress: client,
 				Principal:     principal,
 				Actor:         capActor(actor),
+				Fingerprint:   state.takeFingerprint(),
+				DurationUs:    uint64(duration.Microseconds()),
 			})
 		}()
 		next.ServeHTTP(rw, r2)
@@ -173,37 +182,36 @@ func bodyEncoding(contentType string) emberpb.Encoding {
 
 // traceContext returns the request's trace: the active OpenTelemetry span when
 // tracing instrumentation wraps Middleware (that span is this request's), else
-// the trace of a valid W3C traceparent header, whose span is the caller's and
-// so not reported.
-func traceContext(r *http.Request) (traceID, spanID string, sampled bool) {
+// the trace of a valid W3C traceparent header, whose span is the caller's.
+func traceContext(r *http.Request) (traceID, spanID, parentSpanID string, sampled bool) {
 	if sc := trace.SpanContextFromContext(r.Context()); sc.IsValid() && !sc.IsRemote() {
-		return sc.TraceID().String(), sc.SpanID().String(), sc.IsSampled()
+		return sc.TraceID().String(), sc.SpanID().String(), "", sc.IsSampled()
 	}
-	traceID, sampled = traceParent(r.Header.Get("Traceparent"))
-	return traceID, "", sampled
+	traceID, parentSpanID, sampled = traceParent(r.Header.Get("Traceparent"))
+	return traceID, "", parentSpanID, sampled
 }
 
-// traceParent returns the trace id and the sampled flag of a W3C traceparent
-// header ("00-<32 hex trace id>-<16 hex parent id>-<2 hex flags>"), or ""
-// when the header is absent or invalid.
-func traceParent(traceparent string) (traceID string, sampled bool) {
+// traceParent returns the trace id, the parent id and the sampled flag of a W3C
+// traceparent header ("00-<32 hex trace id>-<16 hex parent id>-<2 hex flags>"),
+// or "" when the header is absent or invalid.
+func traceParent(traceparent string) (traceID, parentID string, sampled bool) {
 	f := strings.Split(strings.TrimSpace(traceparent), "-")
 	if len(f) < 4 || len(f[0]) != 2 || f[0] == "ff" || len(f[1]) != 32 || len(f[2]) != 16 || len(f[3]) != 2 {
-		return "", false
+		return "", "", false
 	}
 	if f[0] == "00" && len(f) != 4 {
-		return "", false
+		return "", "", false
 	}
 	for _, x := range f[:4] {
 		if strings.Trim(x, "0123456789abcdef") != "" {
-			return "", false
+			return "", "", false
 		}
 	}
 	if strings.Trim(f[1], "0") == "" || strings.Trim(f[2], "0") == "" {
-		return "", false
+		return "", "", false
 	}
 	flags, _ := strconv.ParseUint(f[3], 16, 8)
-	return f[1], flags&1 != 0
+	return f[1], f[2], flags&1 != 0
 }
 
 // validUTF8 replaces each byte of s that is not part of a valid UTF-8 sequence
