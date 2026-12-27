@@ -24,7 +24,7 @@ import (
 // without http.headers, whose order net/http does not tell, and without the
 // http.user_agent that the header part gives.
 func TestFingerprintVectors(t *testing.T) {
-	raw, err := os.ReadFile("testdata/vectors/fingerprint.json")
+	raw, err := os.ReadFile("data/runtime/proto/vectors/fingerprint.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,9 +17,9 @@ import (
 
 // TestOperationStandard runs every HTTP case of the operation standard through
 // Middleware and a ServeMux, and has the standard's own checker judge the
-// events (testdata/conformance/operations.py, needs Python 3).
+// events (data/runtime/proto/conformance/operations.py, needs Python 3).
 func TestOperationStandard(t *testing.T) {
-	raw, err := os.ReadFile("testdata/vectors/operations.json")
+	raw, err := os.ReadFile("data/runtime/proto/vectors/operations.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestOperationStandard(t *testing.T) {
 	if err := os.WriteFile(path, out, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	report, err := exec.Command("python3", "testdata/conformance/operations.py", "cases", path).CombinedOutput()
+	report, err := exec.Command("python3", "data/runtime/proto/conformance/operations.py", "cases", path).CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v\n%s", err, report)
 	}
