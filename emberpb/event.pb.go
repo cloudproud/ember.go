@@ -85,7 +85,7 @@ const (
 	// multipart/*: not decoded; format `multipart`.
 	Encoding_ENCODING_MULTIPART Encoding = 4
 	// One SQL statement in MariaDB's dialect as the server received it: literals become the statement's
-	// fields, its template a field of its own, and an event without an operation takes the statement's verb and table
+	// fields, its template a field of its own, and an event without an operation takes the statement's command and table
 	// (docs/contract.md, "SQL encoding").
 	Encoding_ENCODING_MYSQL Encoding = 5
 	// A complete invocation, with the server root implicit. `pairs` are in parent-before-child order;
@@ -206,7 +206,18 @@ type Event struct {
 	// The child of the sender's node the activity happened in (ADR 0021): the database of a database cluster's
 	// statement, by its name on the server, 1-256 bytes of UTF-8 without control characters. Empty: the sender's node
 	// itself.
-	Target        string `protobuf:"bytes,18,opt,name=target,proto3" json:"target,omitempty"`
+	Target string `protobuf:"bytes,18,opt,name=target,proto3" json:"target,omitempty"`
+	// `http` only: the span of the caller that sent the request (16 lowercase hex digits), from the same valid trace
+	// context as `trace_id`; empty when the activity has a span of its own (`span_id`), which names its parent itself.
+	// The caller chooses it: it relates nodes only where one of them stored that very span (ADR 0021, point 3).
+	ParentSpanId string `protobuf:"bytes,20,opt,name=parent_span_id,json=parentSpanId,proto3" json:"parent_span_id,omitempty"`
+	// `http` only: what the client's software shows of itself, as pairs that each group requests by themselves (ADR 0030;
+	// docs/contract.md, "Client fingerprint"): `http.user_agent`, `http.headers`, `tls.ja4`, or a key of the service's own.
+	// At most 32 count; a key is 1-64 of [a-z0-9._-] and occurs once, a value at most 1024 bytes. Not modeled; observations
+	// carry the keys and the keyed hashes of the values.
+	Fingerprint []*KeyValue `protobuf:"bytes,21,rep,name=fingerprint,proto3" json:"fingerprint,omitempty"`
+	// `http` only: microseconds from `ts` until the response was complete; 0 when unknown. Not modeled.
+	DurationUs    uint64 `protobuf:"varint,22,opt,name=duration_us,json=durationUs,proto3" json:"duration_us,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -366,6 +377,27 @@ func (x *Event) GetTarget() string {
 		return x.Target
 	}
 	return ""
+}
+
+func (x *Event) GetParentSpanId() string {
+	if x != nil {
+		return x.ParentSpanId
+	}
+	return ""
+}
+
+func (x *Event) GetFingerprint() []*KeyValue {
+	if x != nil {
+		return x.Fingerprint
+	}
+	return nil
+}
+
+func (x *Event) GetDurationUs() uint64 {
+	if x != nil {
+		return x.DurationUs
+	}
+	return 0
 }
 
 type SpanTiming struct {
@@ -692,7 +724,7 @@ var File_ember_v1_event_proto protoreflect.FileDescriptor
 
 const file_ember_v1_event_proto_rawDesc = "" +
 	"\n" +
-	"\x14ember/v1/event.proto\x12\bember.v1\"\xdf\x04\n" +
+	"\x14ember/v1/event.proto\x12\bember.v1\"\xdc\x05\n" +
 	"\x05Event\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x0e\n" +
 	"\x02ts\x18\x02 \x01(\x03R\x02ts\x12\x19\n" +
@@ -714,7 +746,11 @@ const file_ember_v1_event_proto_rawDesc = "" +
 	"connection\x12.\n" +
 	"\atimings\x18\x10 \x03(\v2\x14.ember.v1.SpanTimingR\atimings\x12\x14\n" +
 	"\x05actor\x18\x11 \x01(\tR\x05actor\x12\x16\n" +
-	"\x06target\x18\x12 \x01(\tR\x06targetJ\x04\b\x0f\x10\x10\"W\n" +
+	"\x06target\x18\x12 \x01(\tR\x06target\x12$\n" +
+	"\x0eparent_span_id\x18\x14 \x01(\tR\fparentSpanId\x124\n" +
+	"\vfingerprint\x18\x15 \x03(\v2\x12.ember.v1.KeyValueR\vfingerprint\x12\x1f\n" +
+	"\vduration_us\x18\x16 \x01(\x04R\n" +
+	"durationUsJ\x04\b\x0f\x10\x10\"W\n" +
 	"\n" +
 	"SpanTiming\x12\x17\n" +
 	"\aspan_id\x18\x01 \x01(\tR\x06spanId\x12\x19\n" +
@@ -782,14 +818,15 @@ var file_ember_v1_event_proto_depIdxs = []int32{
 	4, // 2: ember.v1.Event.process:type_name -> ember.v1.Process
 	5, // 3: ember.v1.Event.connection:type_name -> ember.v1.Connection
 	3, // 4: ember.v1.Event.timings:type_name -> ember.v1.SpanTiming
-	1, // 5: ember.v1.Part.encoding:type_name -> ember.v1.Encoding
-	7, // 6: ember.v1.Part.pairs:type_name -> ember.v1.KeyValue
-	0, // 7: ember.v1.Part.origin:type_name -> ember.v1.Origin
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	7, // 5: ember.v1.Event.fingerprint:type_name -> ember.v1.KeyValue
+	1, // 6: ember.v1.Part.encoding:type_name -> ember.v1.Encoding
+	7, // 7: ember.v1.Part.pairs:type_name -> ember.v1.KeyValue
+	0, // 8: ember.v1.Part.origin:type_name -> ember.v1.Origin
+	9, // [9:9] is the sub-list for method output_type
+	9, // [9:9] is the sub-list for method input_type
+	9, // [9:9] is the sub-list for extension type_name
+	9, // [9:9] is the sub-list for extension extendee
+	0, // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_ember_v1_event_proto_init() }

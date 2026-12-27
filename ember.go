@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/netip"
 	"os"
 	"strings"
@@ -116,6 +117,12 @@ type Config struct {
 	// peers keep the peer's address, because clients write forwarding headers
 	// themselves.
 	TrustedProxies []netip.Prefix
+	// JA4Header, if set, names the request header in which the proxy in front
+	// of the service gives the JA4 digest of the client's TLS handshake, such as
+	// "Client-JA4". The event carries it as tls.ja4 when the peer is one of
+	// TrustedProxies. The proxy must overwrite what a client sends under that
+	// name. When clients reach the service itself over TLS, use FingerprintTLS.
+	JA4Header string
 	// Actor names the service's actor key: ActorClientAddress,
 	// ActorHeader, ActorCookie or ActorFunc. Each request's event carries its
 	// raw value (at most 256 bytes) as Event.actor, and the platform keeps only
@@ -241,6 +248,7 @@ func New(_ context.Context, cfg Config) (*Client, error) {
 		trustedProxies[i] = p.Masked()
 	}
 	cfg.TrustedProxies = trustedProxies
+	cfg.JA4Header = http.CanonicalHeaderKey(cfg.JA4Header)
 	if !cfg.Actor.valid() {
 		return nil, errors.New("ember: Actor names no header, cookie or function")
 	}

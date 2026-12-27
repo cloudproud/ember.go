@@ -252,7 +252,8 @@ func TestHTTPMappingVectors(t *testing.T) {
 			if ev.Ts == 0 {
 				t.Fatal("event without timestamp")
 			}
-			ev.Ts = 0
+			// The vectors leave these out: fingerprint.json holds the pairs.
+			ev.Ts, ev.DurationUs, ev.Fingerprint = 0, 0, nil
 			if !proto.Equal(ev, &want) {
 				t.Fatalf("event\n got %v\nwant %v", protojson.Format(ev), protojson.Format(&want))
 			}
@@ -286,7 +287,7 @@ func TestMiddlewareEmptyPath(t *testing.T) {
 }
 
 func TestTraceParent(t *testing.T) {
-	const id = "4bf92f3577b34da6a3ce929d0e0e4736"
+	const id, parent = "4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7"
 	for _, tc := range []struct {
 		header, want string
 		sampled      bool
@@ -303,8 +304,12 @@ func TestTraceParent(t *testing.T) {
 		{"00-" + id + "-0000000000000000-01", "", false},
 		{"00-" + id[1:] + "-00f067aa0ba902b7-01", "", false},
 	} {
-		if got, sampled := traceParent(tc.header); got != tc.want || sampled != tc.sampled {
-			t.Errorf("traceParent(%q) = %q, %v; want %q, %v", tc.header, got, sampled, tc.want, tc.sampled)
+		wantParent := ""
+		if tc.want != "" {
+			wantParent = parent
+		}
+		if got, span, sampled := traceParent(tc.header); got != tc.want || span != wantParent || sampled != tc.sampled {
+			t.Errorf("traceParent(%q) = %q, %q, %v; want %q, %q, %v", tc.header, got, span, sampled, tc.want, wantParent, tc.sampled)
 		}
 	}
 }
@@ -337,8 +342,9 @@ func TestMiddlewareTraceSpanAndPrincipal(t *testing.T) {
 	c.Middleware(mux).ServeHTTP(w, req)
 
 	ev := recorded(t, &rec)
-	if ev.TraceId != sc.TraceID().String() || ev.SpanId != sc.SpanID().String() || !ev.TraceSampled || ev.Request != "" {
-		t.Fatal("expected the active span's context and no request key")
+	if ev.TraceId != sc.TraceID().String() || ev.SpanId != sc.SpanID().String() || ev.ParentSpanId != "" || !ev.TraceSampled ||
+		ev.Request != "" {
+		t.Fatal("expected only the active span's context and no request key")
 	}
 	if ev.Id == "" || w.Header().Get("X-Request-Id") != ev.Id || len(w.Header()) != 1 {
 		t.Fatal("expected only the request ID in the response")
@@ -441,7 +447,7 @@ func TestClientAddress(t *testing.T) {
 			for _, h := range tc.headers {
 				r.Header.Add(h[0], h[1])
 			}
-			if got := clientAddress(r, trusted); got != tc.want {
+			if got, _ := clientAddress(r, trusted); got != tc.want {
 				t.Fatalf("clientAddress = %q, want %q", got, tc.want)
 			}
 		})

@@ -49,6 +49,30 @@ const (
 	Detector_DETECTOR_UNLIKELY_TEXT Detector = 13
 	// A candidate for intent review, not a verdict or a proposed change to a profile.
 	Detector_DETECTOR_INVESTIGATION Detector = 14
+	// The next three compare one user's (or session's) consecutive requests with what the node's other users and sessions
+	// did (ADR 0024), not with a profile. `Finding.key` is the previous request's operation.
+	// An operation that hardly ever follows the previous one.
+	Detector_DETECTOR_RARE_TRANSITION Detector = 15
+	// An operation sooner after the previous one than it ever usually comes.
+	Detector_DETECTOR_FAST_TRANSITION Detector = 16
+	// A resource deleted sooner after its change than the node's users usually do.
+	Detector_DETECTOR_FAST_UPDATE_DELETE Detector = 17
+	// The next two compare an hour of the service's requests with its earlier hours (ADR 0027), not with a profile.
+	// One caller did far more than other callers do in an hour, and than it usually does itself. `Finding.key` is
+	// `caller` and `Finding.observed_hash` the caller's address hash.
+	Detector_DETECTOR_CALLER_VOLUME Detector = 18
+	// Far more different callers requested one operation than in an ordinary hour. `Finding.key` is `callers`.
+	Detector_DETECTOR_OPERATION_CALLERS Detector = 19
+	// Requests of one kind made up a far larger share of the service's requests in an hour than they usually do (ADR 0029).
+	// `Finding.key` is the kind: `unmatched`, `rare` or the outcome.
+	Detector_DETECTOR_SERVICE_MIX Detector = 20
+	// Far more visitors requested one operation on the services of the tenant within 6 hours than usual (ADR 0029).
+	// `Finding.key` is `visitors`.
+	Detector_DETECTOR_TENANT_VISITORS Detector = 21
+	// One client tried operations within an hour that hardly anyone else requests, and several were refused (ADR 0030).
+	// `Finding.key` says what names the client: `caller` for its address, or the key of its fingerprint;
+	// `Finding.observed_hash` is the hash of that value.
+	Detector_DETECTOR_CLIENT_PROBE Detector = 22
 )
 
 // Enum value maps for Detector.
@@ -69,6 +93,14 @@ var (
 		12: "DETECTOR_UNSEEN_SHAPE",
 		13: "DETECTOR_UNLIKELY_TEXT",
 		14: "DETECTOR_INVESTIGATION",
+		15: "DETECTOR_RARE_TRANSITION",
+		16: "DETECTOR_FAST_TRANSITION",
+		17: "DETECTOR_FAST_UPDATE_DELETE",
+		18: "DETECTOR_CALLER_VOLUME",
+		19: "DETECTOR_OPERATION_CALLERS",
+		20: "DETECTOR_SERVICE_MIX",
+		21: "DETECTOR_TENANT_VISITORS",
+		22: "DETECTOR_CLIENT_PROBE",
 	}
 	Detector_value = map[string]int32{
 		"DETECTOR_UNSPECIFIED":         0,
@@ -86,6 +118,14 @@ var (
 		"DETECTOR_UNSEEN_SHAPE":        12,
 		"DETECTOR_UNLIKELY_TEXT":       13,
 		"DETECTOR_INVESTIGATION":       14,
+		"DETECTOR_RARE_TRANSITION":     15,
+		"DETECTOR_FAST_TRANSITION":     16,
+		"DETECTOR_FAST_UPDATE_DELETE":  17,
+		"DETECTOR_CALLER_VOLUME":       18,
+		"DETECTOR_OPERATION_CALLERS":   19,
+		"DETECTOR_SERVICE_MIX":         20,
+		"DETECTOR_TENANT_VISITORS":     21,
+		"DETECTOR_CLIENT_PROBE":        22,
 	}
 )
 
@@ -238,6 +278,58 @@ func (ValueType) EnumDescriptor() ([]byte, []int) {
 	return file_ember_v1_report_proto_rawDescGZIP(), []int{2}
 }
 
+// Whose consecutive requests they are. The report names nobody: no identity and no hash of one.
+type SequenceSubject int32
+
+const (
+	SequenceSubject_SEQUENCE_SUBJECT_UNSPECIFIED SequenceSubject = 0
+	// A user the service authenticated.
+	SequenceSubject_SEQUENCE_SUBJECT_USER SequenceSubject = 1
+	// A session the service named, whose user is not known.
+	SequenceSubject_SEQUENCE_SUBJECT_SESSION SequenceSubject = 2
+)
+
+// Enum value maps for SequenceSubject.
+var (
+	SequenceSubject_name = map[int32]string{
+		0: "SEQUENCE_SUBJECT_UNSPECIFIED",
+		1: "SEQUENCE_SUBJECT_USER",
+		2: "SEQUENCE_SUBJECT_SESSION",
+	}
+	SequenceSubject_value = map[string]int32{
+		"SEQUENCE_SUBJECT_UNSPECIFIED": 0,
+		"SEQUENCE_SUBJECT_USER":        1,
+		"SEQUENCE_SUBJECT_SESSION":     2,
+	}
+)
+
+func (x SequenceSubject) Enum() *SequenceSubject {
+	p := new(SequenceSubject)
+	*p = x
+	return p
+}
+
+func (x SequenceSubject) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SequenceSubject) Descriptor() protoreflect.EnumDescriptor {
+	return file_ember_v1_report_proto_enumTypes[3].Descriptor()
+}
+
+func (SequenceSubject) Type() protoreflect.EnumType {
+	return &file_ember_v1_report_proto_enumTypes[3]
+}
+
+func (x SequenceSubject) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SequenceSubject.Descriptor instead.
+func (SequenceSubject) EnumDescriptor() ([]byte, []int) {
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{3}
+}
+
 // Observations, not attack names. Each has a fixed interpretation in the sensor mappings.
 type InvestigationReason int32
 
@@ -296,11 +388,11 @@ func (x InvestigationReason) String() string {
 }
 
 func (InvestigationReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_ember_v1_report_proto_enumTypes[3].Descriptor()
+	return file_ember_v1_report_proto_enumTypes[4].Descriptor()
 }
 
 func (InvestigationReason) Type() protoreflect.EnumType {
-	return &file_ember_v1_report_proto_enumTypes[3]
+	return &file_ember_v1_report_proto_enumTypes[4]
 }
 
 func (x InvestigationReason) Number() protoreflect.EnumNumber {
@@ -309,7 +401,7 @@ func (x InvestigationReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use InvestigationReason.Descriptor instead.
 func (InvestigationReason) EnumDescriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{3}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{4}
 }
 
 type EffectOutcome int32
@@ -348,11 +440,11 @@ func (x EffectOutcome) String() string {
 }
 
 func (EffectOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_ember_v1_report_proto_enumTypes[4].Descriptor()
+	return file_ember_v1_report_proto_enumTypes[5].Descriptor()
 }
 
 func (EffectOutcome) Type() protoreflect.EnumType {
-	return &file_ember_v1_report_proto_enumTypes[4]
+	return &file_ember_v1_report_proto_enumTypes[5]
 }
 
 func (x EffectOutcome) Number() protoreflect.EnumNumber {
@@ -361,7 +453,7 @@ func (x EffectOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EffectOutcome.Descriptor instead.
 func (EffectOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{4}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{5}
 }
 
 // Analysis of one event. A direct investigation holds one finding and needs no profile.
@@ -385,8 +477,8 @@ type Report struct {
 	Service []*KeyValue `protobuf:"bytes,11,rep,name=service,proto3" json:"service,omitempty"`
 	// Key of every hash: the observation's, which is the profile's when one is loaded.
 	HashKeyId string `protobuf:"bytes,12,opt,name=hash_key_id,json=hashKeyId,proto3" json:"hash_key_id,omitempty"`
-	// Keyed hashes of `Event.client_address` and `Event.principal` (docs/contract.md); empty when the event has
-	// none. Equal hashes mean the same client within the tenant and key.
+	// Keyed hashes of `Event.client_address`, or of a trace the client its root span names, and `Event.principal`
+	// (docs/contract.md); empty when there is none. Equal hashes mean the same client within the tenant and key.
 	ClientAddressHash string `protobuf:"bytes,13,opt,name=client_address_hash,json=clientAddressHash,proto3" json:"client_address_hash,omitempty"`
 	PrincipalHash     string `protobuf:"bytes,14,opt,name=principal_hash,json=principalHash,proto3" json:"principal_hash,omitempty"`
 	// Keyed hash of `Event.request` (ADR 0008, point 5), like `client_address_hash`: reports of one request share it.
@@ -581,6 +673,8 @@ type Finding struct {
 	//	*Finding_Shape
 	//	*Finding_Text
 	//	*Finding_Investigation
+	//	*Finding_Sequence
+	//	*Finding_Traffic
 	Evidence      isFinding_Evidence `protobuf_oneof:"evidence"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -801,6 +895,24 @@ func (x *Finding) GetInvestigation() *InvestigationEvidence {
 	return nil
 }
 
+func (x *Finding) GetSequence() *SequenceEvidence {
+	if x != nil {
+		if x, ok := x.Evidence.(*Finding_Sequence); ok {
+			return x.Sequence
+		}
+	}
+	return nil
+}
+
+func (x *Finding) GetTraffic() *TrafficEvidence {
+	if x != nil {
+		if x, ok := x.Evidence.(*Finding_Traffic); ok {
+			return x.Traffic
+		}
+	}
+	return nil
+}
+
 type isFinding_Evidence interface {
 	isFinding_Evidence()
 }
@@ -853,6 +965,14 @@ type Finding_Investigation struct {
 	Investigation *InvestigationEvidence `protobuf:"bytes,21,opt,name=investigation,proto3,oneof"`
 }
 
+type Finding_Sequence struct {
+	Sequence *SequenceEvidence `protobuf:"bytes,24,opt,name=sequence,proto3,oneof"`
+}
+
+type Finding_Traffic struct {
+	Traffic *TrafficEvidence `protobuf:"bytes,25,opt,name=traffic,proto3,oneof"`
+}
+
 func (*Finding_Operation) isFinding_Evidence() {}
 
 func (*Finding_KeySet) isFinding_Evidence() {}
@@ -877,6 +997,410 @@ func (*Finding_Text) isFinding_Evidence() {}
 
 func (*Finding_Investigation) isFinding_Evidence() {}
 
+func (*Finding_Sequence) isFinding_Evidence() {}
+
+func (*Finding_Traffic) isFinding_Evidence() {}
+
+// How much was too much in one hour, or in 6 hours for VISITORS. The amount is that of the last time it was reported: when
+// it passed the limit, went twice as far beyond it, or the hour closed. The enclosing report is of the last request counted
+// in it by then.
+type TrafficEvidence struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Measure TrafficMeasure         `protobuf:"varint,1,opt,name=measure,proto3,enum=ember.v1.TrafficMeasure" json:"measure,omitempty"`
+	// The operation's text or the outcome counted; empty for a caller's totals.
+	Subject  string `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	Observed uint32 `protobuf:"varint,3,opt,name=observed,proto3" json:"observed,omitempty"`
+	// What 3 other callers (or 3 earlier hours, for CALLERS) reached, and what the caller itself reached in 3 earlier
+	// hours. Absent when it is too small to matter, and for a share. For VISITORS the mean of earlier windows.
+	Usual    *uint32 `protobuf:"varint,4,opt,name=usual,proto3,oneof" json:"usual,omitempty"`
+	OwnUsual *uint32 `protobuf:"varint,5,opt,name=own_usual,json=ownUsual,proto3,oneof" json:"own_usual,omitempty"`
+	// More than this is reported.
+	Limit uint32 `protobuf:"varint,6,opt,name=limit,proto3" json:"limit,omitempty"`
+	// The hour's start in Unix seconds of receipt.
+	WindowStart int64 `protobuf:"varint,7,opt,name=window_start,json=windowStart,proto3" json:"window_start,omitempty"`
+	// The caller's requests and different operations in the hour so far, or for a share the requests of the service, for
+	// OUTCOME_SHARE those that a handler took; 0 for CALLERS and VISITORS.
+	Requests   uint32 `protobuf:"varint,8,opt,name=requests,proto3" json:"requests,omitempty"`
+	Operations uint32 `protobuf:"varint,9,opt,name=operations,proto3" json:"operations,omitempty"`
+	// A person expected this caller, or this operation's callers, in an earlier hour, and it went beyond that. So for a
+	// kind of request and an operation's visitors.
+	Expected bool `protobuf:"varint,10,opt,name=expected,proto3" json:"expected,omitempty"`
+	// Of a share: `observed` among `requests`, and what is usual of it.
+	Share      float64 `protobuf:"fixed64,11,opt,name=share,proto3" json:"share,omitempty"`
+	UsualShare float64 `protobuf:"fixed64,12,opt,name=usual_share,json=usualShare,proto3" json:"usual_share,omitempty"`
+	// Of a share: the operations that grew most, at most 5; of RARE_SHARE only rare ones.
+	Grown []*OperationGrowth `protobuf:"bytes,13,rep,name=grown,proto3" json:"grown,omitempty"`
+	// Of VISITORS: the services that had one, those of the report's own service, the length of the window, and the finding
+	// of the tenant, which the reports of its services share. Which services they are is not said.
+	Services      uint32 `protobuf:"varint,14,opt,name=services,proto3" json:"services,omitempty"`
+	OwnVisitors   uint32 `protobuf:"varint,15,opt,name=own_visitors,json=ownVisitors,proto3" json:"own_visitors,omitempty"`
+	WindowSeconds uint32 `protobuf:"varint,16,opt,name=window_seconds,json=windowSeconds,proto3" json:"window_seconds,omitempty"`
+	Campaign      string `protobuf:"bytes,17,opt,name=campaign,proto3" json:"campaign,omitempty"`
+	// Of PROBES: how many of the operations were refused, how many addresses the client had, and the text of at most 8 of
+	// the operations, the refused ones first.
+	Refused       uint32   `protobuf:"varint,20,opt,name=refused,proto3" json:"refused,omitempty"`
+	Addresses     uint32   `protobuf:"varint,21,opt,name=addresses,proto3" json:"addresses,omitempty"`
+	Tried         []string `protobuf:"bytes,22,rep,name=tried,proto3" json:"tried,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrafficEvidence) Reset() {
+	*x = TrafficEvidence{}
+	mi := &file_ember_v1_report_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrafficEvidence) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrafficEvidence) ProtoMessage() {}
+
+func (x *TrafficEvidence) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_report_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrafficEvidence.ProtoReflect.Descriptor instead.
+func (*TrafficEvidence) Descriptor() ([]byte, []int) {
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *TrafficEvidence) GetMeasure() TrafficMeasure {
+	if x != nil {
+		return x.Measure
+	}
+	return TrafficMeasure_TRAFFIC_MEASURE_UNSPECIFIED
+}
+
+func (x *TrafficEvidence) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *TrafficEvidence) GetObserved() uint32 {
+	if x != nil {
+		return x.Observed
+	}
+	return 0
+}
+
+func (x *TrafficEvidence) GetUsual() uint32 {
+	if x != nil && x.Usual != nil {
+		return *x.Usual
+	}
+	return 0
+}
+
+func (x *TrafficEvidence) GetOwnUsual() uint32 {
+	if x != nil && x.OwnUsual != nil {
+		return *x.OwnUsual
+	}
+	return 0
+}
+
+func (x *TrafficEvidence) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *TrafficEvidence) GetWindowStart() int64 {
+	if x != nil {
+		return x.WindowStart
+	}
+	return 0
+}
+
+func (x *TrafficEvidence) GetRequests() uint32 {
+	if x != nil {
+		return x.Requests
+	}
+	return 0
+}
+
+func (x *TrafficEvidence) GetOperations() uint32 {
+	if x != nil {
+		return x.Operations
+	}
+	return 0
+}
+
+func (x *TrafficEvidence) GetExpected() bool {
+	if x != nil {
+		return x.Expected
+	}
+	return false
+}
+
+func (x *TrafficEvidence) GetShare() float64 {
+	if x != nil {
+		return x.Share
+	}
+	return 0
+}
+
+func (x *TrafficEvidence) GetUsualShare() float64 {
+	if x != nil {
+		return x.UsualShare
+	}
+	return 0
+}
+
+func (x *TrafficEvidence) GetGrown() []*OperationGrowth {
+	if x != nil {
+		return x.Grown
+	}
+	return nil
+}
+
+func (x *TrafficEvidence) GetServices() uint32 {
+	if x != nil {
+		return x.Services
+	}
+	return 0
+}
+
+func (x *TrafficEvidence) GetOwnVisitors() uint32 {
+	if x != nil {
+		return x.OwnVisitors
+	}
+	return 0
+}
+
+func (x *TrafficEvidence) GetWindowSeconds() uint32 {
+	if x != nil {
+		return x.WindowSeconds
+	}
+	return 0
+}
+
+func (x *TrafficEvidence) GetCampaign() string {
+	if x != nil {
+		return x.Campaign
+	}
+	return ""
+}
+
+func (x *TrafficEvidence) GetRefused() uint32 {
+	if x != nil {
+		return x.Refused
+	}
+	return 0
+}
+
+func (x *TrafficEvidence) GetAddresses() uint32 {
+	if x != nil {
+		return x.Addresses
+	}
+	return 0
+}
+
+func (x *TrafficEvidence) GetTried() []string {
+	if x != nil {
+		return x.Tried
+	}
+	return nil
+}
+
+// An operation whose requests grew beyond its usual share.
+type OperationGrowth struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Operation     string                 `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
+	Requests      uint32                 `protobuf:"varint,2,opt,name=requests,proto3" json:"requests,omitempty"`
+	UsualShare    float64                `protobuf:"fixed64,3,opt,name=usual_share,json=usualShare,proto3" json:"usual_share,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OperationGrowth) Reset() {
+	*x = OperationGrowth{}
+	mi := &file_ember_v1_report_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OperationGrowth) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OperationGrowth) ProtoMessage() {}
+
+func (x *OperationGrowth) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_report_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OperationGrowth.ProtoReflect.Descriptor instead.
+func (*OperationGrowth) Descriptor() ([]byte, []int) {
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *OperationGrowth) GetOperation() string {
+	if x != nil {
+		return x.Operation
+	}
+	return ""
+}
+
+func (x *OperationGrowth) GetRequests() uint32 {
+	if x != nil {
+		return x.Requests
+	}
+	return 0
+}
+
+func (x *OperationGrowth) GetUsualShare() float64 {
+	if x != nil {
+		return x.UsualShare
+	}
+	return 0
+}
+
+// The enclosing report is the later request's.
+type SequenceEvidence struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Subject SequenceSubject        `protobuf:"varint,1,opt,name=subject,proto3,enum=ember.v1.SequenceSubject" json:"subject,omitempty"`
+	// The text of the previous request's operation.
+	PreviousOperation string `protobuf:"bytes,2,opt,name=previous_operation,json=previousOperation,proto3" json:"previous_operation,omitempty"`
+	// The previous request's `request_hash`, which finds it within the node.
+	PreviousRequestHash string `protobuf:"bytes,3,opt,name=previous_request_hash,json=previousRequestHash,proto3" json:"previous_request_hash,omitempty"`
+	// Both requests named the same resource (`ember.resource`). False also when either named none.
+	SameResource bool `protobuf:"varint,4,opt,name=same_resource,json=sameResource,proto3" json:"same_resource,omitempty"`
+	// From the end of the previous request to the start of this one, on the service's clocks; absent when unknown.
+	GapUs *uint64 `protobuf:"varint,5,opt,name=gap_us,json=gapUs,proto3,oneof" json:"gap_us,omitempty"`
+	// How far the gap may be off, for two instances' clocks.
+	UncertaintyUs uint64 `protobuf:"varint,6,opt,name=uncertainty_us,json=uncertaintyUs,proto3" json:"uncertainty_us,omitempty"`
+	// The shortest gap usual for this transition; absent when timing is not what deviates or not known.
+	ExpectedGapUs *uint64 `protobuf:"varint,7,opt,name=expected_gap_us,json=expectedGapUs,proto3,oneof" json:"expected_gap_us,omitempty"`
+	// Different users or sessions seen after the previous operation, and those that made this transition; counted up to a cap.
+	Subjects           uint32 `protobuf:"varint,8,opt,name=subjects,proto3" json:"subjects,omitempty"`
+	TransitionSubjects uint32 `protobuf:"varint,9,opt,name=transition_subjects,json=transitionSubjects,proto3" json:"transition_subjects,omitempty"`
+	// The operations that usually follow the previous one, the most frequent first; at most 3.
+	UsualNext     []string `protobuf:"bytes,10,rep,name=usual_next,json=usualNext,proto3" json:"usual_next,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SequenceEvidence) Reset() {
+	*x = SequenceEvidence{}
+	mi := &file_ember_v1_report_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SequenceEvidence) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SequenceEvidence) ProtoMessage() {}
+
+func (x *SequenceEvidence) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_report_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SequenceEvidence.ProtoReflect.Descriptor instead.
+func (*SequenceEvidence) Descriptor() ([]byte, []int) {
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SequenceEvidence) GetSubject() SequenceSubject {
+	if x != nil {
+		return x.Subject
+	}
+	return SequenceSubject_SEQUENCE_SUBJECT_UNSPECIFIED
+}
+
+func (x *SequenceEvidence) GetPreviousOperation() string {
+	if x != nil {
+		return x.PreviousOperation
+	}
+	return ""
+}
+
+func (x *SequenceEvidence) GetPreviousRequestHash() string {
+	if x != nil {
+		return x.PreviousRequestHash
+	}
+	return ""
+}
+
+func (x *SequenceEvidence) GetSameResource() bool {
+	if x != nil {
+		return x.SameResource
+	}
+	return false
+}
+
+func (x *SequenceEvidence) GetGapUs() uint64 {
+	if x != nil && x.GapUs != nil {
+		return *x.GapUs
+	}
+	return 0
+}
+
+func (x *SequenceEvidence) GetUncertaintyUs() uint64 {
+	if x != nil {
+		return x.UncertaintyUs
+	}
+	return 0
+}
+
+func (x *SequenceEvidence) GetExpectedGapUs() uint64 {
+	if x != nil && x.ExpectedGapUs != nil {
+		return *x.ExpectedGapUs
+	}
+	return 0
+}
+
+func (x *SequenceEvidence) GetSubjects() uint32 {
+	if x != nil {
+		return x.Subjects
+	}
+	return 0
+}
+
+func (x *SequenceEvidence) GetTransitionSubjects() uint32 {
+	if x != nil {
+		return x.TransitionSubjects
+	}
+	return 0
+}
+
+func (x *SequenceEvidence) GetUsualNext() []string {
+	if x != nil {
+		return x.UsualNext
+	}
+	return nil
+}
+
 // The reason names the observed relationship, not an authorization decision.
 // The enclosing report supplies the source, operation, request hash and profile version.
 type InvestigationEvidence struct {
@@ -900,7 +1424,7 @@ type InvestigationEvidence struct {
 
 func (x *InvestigationEvidence) Reset() {
 	*x = InvestigationEvidence{}
-	mi := &file_ember_v1_report_proto_msgTypes[2]
+	mi := &file_ember_v1_report_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -912,7 +1436,7 @@ func (x *InvestigationEvidence) String() string {
 func (*InvestigationEvidence) ProtoMessage() {}
 
 func (x *InvestigationEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[2]
+	mi := &file_ember_v1_report_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -925,7 +1449,7 @@ func (x *InvestigationEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvestigationEvidence.ProtoReflect.Descriptor instead.
 func (*InvestigationEvidence) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{2}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *InvestigationEvidence) GetReason() InvestigationReason {
@@ -1007,7 +1531,7 @@ type ProfileSignal struct {
 
 func (x *ProfileSignal) Reset() {
 	*x = ProfileSignal{}
-	mi := &file_ember_v1_report_proto_msgTypes[3]
+	mi := &file_ember_v1_report_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1019,7 +1543,7 @@ func (x *ProfileSignal) String() string {
 func (*ProfileSignal) ProtoMessage() {}
 
 func (x *ProfileSignal) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[3]
+	mi := &file_ember_v1_report_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1032,7 +1556,7 @@ func (x *ProfileSignal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProfileSignal.ProtoReflect.Descriptor instead.
 func (*ProfileSignal) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{3}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ProfileSignal) GetDetector() Detector {
@@ -1104,7 +1628,7 @@ type SpanChange struct {
 
 func (x *SpanChange) Reset() {
 	*x = SpanChange{}
-	mi := &file_ember_v1_report_proto_msgTypes[4]
+	mi := &file_ember_v1_report_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1116,7 +1640,7 @@ func (x *SpanChange) String() string {
 func (*SpanChange) ProtoMessage() {}
 
 func (x *SpanChange) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[4]
+	mi := &file_ember_v1_report_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1129,7 +1653,7 @@ func (x *SpanChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpanChange.ProtoReflect.Descriptor instead.
 func (*SpanChange) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{4}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SpanChange) GetParent() string {
@@ -1172,7 +1696,7 @@ type Magnitudes struct {
 
 func (x *Magnitudes) Reset() {
 	*x = Magnitudes{}
-	mi := &file_ember_v1_report_proto_msgTypes[5]
+	mi := &file_ember_v1_report_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1184,7 +1708,7 @@ func (x *Magnitudes) String() string {
 func (*Magnitudes) ProtoMessage() {}
 
 func (x *Magnitudes) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[5]
+	mi := &file_ember_v1_report_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1197,7 +1721,7 @@ func (x *Magnitudes) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Magnitudes.ProtoReflect.Descriptor instead.
 func (*Magnitudes) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{5}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Magnitudes) GetLow() int32 {
@@ -1232,7 +1756,7 @@ type Recurrence struct {
 
 func (x *Recurrence) Reset() {
 	*x = Recurrence{}
-	mi := &file_ember_v1_report_proto_msgTypes[6]
+	mi := &file_ember_v1_report_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1244,7 +1768,7 @@ func (x *Recurrence) String() string {
 func (*Recurrence) ProtoMessage() {}
 
 func (x *Recurrence) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[6]
+	mi := &file_ember_v1_report_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1257,7 +1781,7 @@ func (x *Recurrence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Recurrence.ProtoReflect.Descriptor instead.
 func (*Recurrence) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{6}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Recurrence) GetOccurrences() uint32 {
@@ -1291,7 +1815,7 @@ type ValueCount struct {
 
 func (x *ValueCount) Reset() {
 	*x = ValueCount{}
-	mi := &file_ember_v1_report_proto_msgTypes[7]
+	mi := &file_ember_v1_report_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1303,7 +1827,7 @@ func (x *ValueCount) String() string {
 func (*ValueCount) ProtoMessage() {}
 
 func (x *ValueCount) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[7]
+	mi := &file_ember_v1_report_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1316,7 +1840,7 @@ func (x *ValueCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValueCount.ProtoReflect.Descriptor instead.
 func (*ValueCount) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{7}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ValueCount) GetValue() string {
@@ -1348,7 +1872,7 @@ type NumberBucket struct {
 
 func (x *NumberBucket) Reset() {
 	*x = NumberBucket{}
-	mi := &file_ember_v1_report_proto_msgTypes[8]
+	mi := &file_ember_v1_report_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1360,7 +1884,7 @@ func (x *NumberBucket) String() string {
 func (*NumberBucket) ProtoMessage() {}
 
 func (x *NumberBucket) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[8]
+	mi := &file_ember_v1_report_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1373,7 +1897,7 @@ func (x *NumberBucket) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NumberBucket.ProtoReflect.Descriptor instead.
 func (*NumberBucket) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{8}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *NumberBucket) GetSign() int32 {
@@ -1407,7 +1931,7 @@ type TypeCount struct {
 
 func (x *TypeCount) Reset() {
 	*x = TypeCount{}
-	mi := &file_ember_v1_report_proto_msgTypes[9]
+	mi := &file_ember_v1_report_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1419,7 +1943,7 @@ func (x *TypeCount) String() string {
 func (*TypeCount) ProtoMessage() {}
 
 func (x *TypeCount) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[9]
+	mi := &file_ember_v1_report_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1432,7 +1956,7 @@ func (x *TypeCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TypeCount.ProtoReflect.Descriptor instead.
 func (*TypeCount) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{9}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *TypeCount) GetValueType() ValueType {
@@ -1461,7 +1985,7 @@ type OperationEvidence struct {
 
 func (x *OperationEvidence) Reset() {
 	*x = OperationEvidence{}
-	mi := &file_ember_v1_report_proto_msgTypes[10]
+	mi := &file_ember_v1_report_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1473,7 +1997,7 @@ func (x *OperationEvidence) String() string {
 func (*OperationEvidence) ProtoMessage() {}
 
 func (x *OperationEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[10]
+	mi := &file_ember_v1_report_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1486,7 +2010,7 @@ func (x *OperationEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OperationEvidence.ProtoReflect.Descriptor instead.
 func (*OperationEvidence) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{10}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *OperationEvidence) GetKnownOperations() uint32 {
@@ -1515,7 +2039,7 @@ type KeySetEvidence struct {
 
 func (x *KeySetEvidence) Reset() {
 	*x = KeySetEvidence{}
-	mi := &file_ember_v1_report_proto_msgTypes[11]
+	mi := &file_ember_v1_report_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1527,7 +2051,7 @@ func (x *KeySetEvidence) String() string {
 func (*KeySetEvidence) ProtoMessage() {}
 
 func (x *KeySetEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[11]
+	mi := &file_ember_v1_report_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1540,7 +2064,7 @@ func (x *KeySetEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeySetEvidence.ProtoReflect.Descriptor instead.
 func (*KeySetEvidence) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{11}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *KeySetEvidence) GetContainer() string {
@@ -1574,7 +2098,7 @@ type RepeatEvidence struct {
 
 func (x *RepeatEvidence) Reset() {
 	*x = RepeatEvidence{}
-	mi := &file_ember_v1_report_proto_msgTypes[12]
+	mi := &file_ember_v1_report_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1586,7 +2110,7 @@ func (x *RepeatEvidence) String() string {
 func (*RepeatEvidence) ProtoMessage() {}
 
 func (x *RepeatEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[12]
+	mi := &file_ember_v1_report_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1599,7 +2123,7 @@ func (x *RepeatEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RepeatEvidence.ProtoReflect.Descriptor instead.
 func (*RepeatEvidence) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{12}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RepeatEvidence) GetCount() uint32 {
@@ -1625,7 +2149,7 @@ type PresenceEvidence struct {
 
 func (x *PresenceEvidence) Reset() {
 	*x = PresenceEvidence{}
-	mi := &file_ember_v1_report_proto_msgTypes[13]
+	mi := &file_ember_v1_report_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1637,7 +2161,7 @@ func (x *PresenceEvidence) String() string {
 func (*PresenceEvidence) ProtoMessage() {}
 
 func (x *PresenceEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[13]
+	mi := &file_ember_v1_report_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1650,7 +2174,7 @@ func (x *PresenceEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PresenceEvidence.ProtoReflect.Descriptor instead.
 func (*PresenceEvidence) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{13}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PresenceEvidence) GetPresentRatio() float64 {
@@ -1670,7 +2194,7 @@ type TypeEvidence struct {
 
 func (x *TypeEvidence) Reset() {
 	*x = TypeEvidence{}
-	mi := &file_ember_v1_report_proto_msgTypes[14]
+	mi := &file_ember_v1_report_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1682,7 +2206,7 @@ func (x *TypeEvidence) String() string {
 func (*TypeEvidence) ProtoMessage() {}
 
 func (x *TypeEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[14]
+	mi := &file_ember_v1_report_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1695,7 +2219,7 @@ func (x *TypeEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TypeEvidence.ProtoReflect.Descriptor instead.
 func (*TypeEvidence) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{14}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *TypeEvidence) GetObserved() ValueType {
@@ -1726,7 +2250,7 @@ type ValueEvidence struct {
 
 func (x *ValueEvidence) Reset() {
 	*x = ValueEvidence{}
-	mi := &file_ember_v1_report_proto_msgTypes[15]
+	mi := &file_ember_v1_report_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1738,7 +2262,7 @@ func (x *ValueEvidence) String() string {
 func (*ValueEvidence) ProtoMessage() {}
 
 func (x *ValueEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[15]
+	mi := &file_ember_v1_report_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1751,7 +2275,7 @@ func (x *ValueEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValueEvidence.ProtoReflect.Descriptor instead.
 func (*ValueEvidence) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{15}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ValueEvidence) GetKnownValues() []*ValueCount {
@@ -1798,7 +2322,7 @@ type NumericEvidence struct {
 
 func (x *NumericEvidence) Reset() {
 	*x = NumericEvidence{}
-	mi := &file_ember_v1_report_proto_msgTypes[16]
+	mi := &file_ember_v1_report_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1810,7 +2334,7 @@ func (x *NumericEvidence) String() string {
 func (*NumericEvidence) ProtoMessage() {}
 
 func (x *NumericEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[16]
+	mi := &file_ember_v1_report_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1823,7 +2347,7 @@ func (x *NumericEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NumericEvidence.ProtoReflect.Descriptor instead.
 func (*NumericEvidence) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{16}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *NumericEvidence) GetObserved() *NumberBucket {
@@ -1881,7 +2405,7 @@ type LengthEvidence struct {
 
 func (x *LengthEvidence) Reset() {
 	*x = LengthEvidence{}
-	mi := &file_ember_v1_report_proto_msgTypes[17]
+	mi := &file_ember_v1_report_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1893,7 +2417,7 @@ func (x *LengthEvidence) String() string {
 func (*LengthEvidence) ProtoMessage() {}
 
 func (x *LengthEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[17]
+	mi := &file_ember_v1_report_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1906,7 +2430,7 @@ func (x *LengthEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LengthEvidence.ProtoReflect.Descriptor instead.
 func (*LengthEvidence) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{17}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *LengthEvidence) GetLength() uint64 {
@@ -1948,7 +2472,7 @@ type CharClassEvidence struct {
 
 func (x *CharClassEvidence) Reset() {
 	*x = CharClassEvidence{}
-	mi := &file_ember_v1_report_proto_msgTypes[18]
+	mi := &file_ember_v1_report_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1960,7 +2484,7 @@ func (x *CharClassEvidence) String() string {
 func (*CharClassEvidence) ProtoMessage() {}
 
 func (x *CharClassEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[18]
+	mi := &file_ember_v1_report_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1973,7 +2497,7 @@ func (x *CharClassEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CharClassEvidence.ProtoReflect.Descriptor instead.
 func (*CharClassEvidence) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{18}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CharClassEvidence) GetUnseen() []string {
@@ -2000,7 +2524,7 @@ type ShapeEvidence struct {
 
 func (x *ShapeEvidence) Reset() {
 	*x = ShapeEvidence{}
-	mi := &file_ember_v1_report_proto_msgTypes[19]
+	mi := &file_ember_v1_report_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2012,7 +2536,7 @@ func (x *ShapeEvidence) String() string {
 func (*ShapeEvidence) ProtoMessage() {}
 
 func (x *ShapeEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[19]
+	mi := &file_ember_v1_report_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2025,7 +2549,7 @@ func (x *ShapeEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShapeEvidence.ProtoReflect.Descriptor instead.
 func (*ShapeEvidence) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{19}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ShapeEvidence) GetObservedShape() string {
@@ -2053,7 +2577,7 @@ type TextEvidence struct {
 
 func (x *TextEvidence) Reset() {
 	*x = TextEvidence{}
-	mi := &file_ember_v1_report_proto_msgTypes[20]
+	mi := &file_ember_v1_report_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2065,7 +2589,7 @@ func (x *TextEvidence) String() string {
 func (*TextEvidence) ProtoMessage() {}
 
 func (x *TextEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_report_proto_msgTypes[20]
+	mi := &file_ember_v1_report_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2078,7 +2602,7 @@ func (x *TextEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TextEvidence.ProtoReflect.Descriptor instead.
 func (*TextEvidence) Descriptor() ([]byte, []int) {
-	return file_ember_v1_report_proto_rawDescGZIP(), []int{20}
+	return file_ember_v1_report_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *TextEvidence) GetScore() float64 {
@@ -2106,7 +2630,7 @@ var File_ember_v1_report_proto protoreflect.FileDescriptor
 
 const file_ember_v1_report_proto_rawDesc = "" +
 	"\n" +
-	"\x15ember/v1/report.proto\x12\bember.v1\x1a\x14ember/v1/event.proto\"\xa5\x04\n" +
+	"\x15ember/v1/report.proto\x12\bember.v1\x1a\x14ember/v1/event.proto\x1a\x16ember/v1/traffic.proto\"\xa5\x04\n" +
 	"\x06Report\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12'\n" +
 	"\x0fprofile_version\x18\x02 \x01(\tR\x0eprofileVersion\x12\x1c\n" +
@@ -2125,7 +2649,7 @@ const file_ember_v1_report_proto_rawDesc = "" +
 	"\x0eprincipal_hash\x18\x0e \x01(\tR\rprincipalHash\x12!\n" +
 	"\frequest_hash\x18\x10 \x01(\tR\vrequestHash\x12\x1d\n" +
 	"\n" +
-	"actor_hash\x18\x11 \x01(\tR\tactorHashJ\x04\b\x0f\x10\x10\"\xcb\b\n" +
+	"actor_hash\x18\x11 \x01(\tR\tactorHashJ\x04\b\x0f\x10\x10\"\xbc\t\n" +
 	"\aFinding\x12.\n" +
 	"\bdetector\x18\x01 \x01(\x0e2\x12.ember.v1.DetectorR\bdetector\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x122\n" +
@@ -2153,10 +2677,60 @@ const file_ember_v1_report_proto_rawDesc = "" +
 	"char_class\x18\x12 \x01(\v2\x1b.ember.v1.CharClassEvidenceH\x00R\tcharClass\x12/\n" +
 	"\x05shape\x18\x13 \x01(\v2\x17.ember.v1.ShapeEvidenceH\x00R\x05shape\x12,\n" +
 	"\x04text\x18\x14 \x01(\v2\x16.ember.v1.TextEvidenceH\x00R\x04text\x12G\n" +
-	"\rinvestigation\x18\x15 \x01(\v2\x1f.ember.v1.InvestigationEvidenceH\x00R\rinvestigationB\n" +
+	"\rinvestigation\x18\x15 \x01(\v2\x1f.ember.v1.InvestigationEvidenceH\x00R\rinvestigation\x128\n" +
+	"\bsequence\x18\x18 \x01(\v2\x1a.ember.v1.SequenceEvidenceH\x00R\bsequence\x125\n" +
+	"\atraffic\x18\x19 \x01(\v2\x19.ember.v1.TrafficEvidenceH\x00R\atrafficB\n" +
 	"\n" +
 	"\bevidenceB\x10\n" +
-	"\x0e_observed_hashJ\x04\b\x04\x10\x05\"\x93\x03\n" +
+	"\x0e_observed_hashJ\x04\b\x04\x10\x05\"\x99\x05\n" +
+	"\x0fTrafficEvidence\x122\n" +
+	"\ameasure\x18\x01 \x01(\x0e2\x18.ember.v1.TrafficMeasureR\ameasure\x12\x18\n" +
+	"\asubject\x18\x02 \x01(\tR\asubject\x12\x1a\n" +
+	"\bobserved\x18\x03 \x01(\rR\bobserved\x12\x19\n" +
+	"\x05usual\x18\x04 \x01(\rH\x00R\x05usual\x88\x01\x01\x12 \n" +
+	"\town_usual\x18\x05 \x01(\rH\x01R\bownUsual\x88\x01\x01\x12\x14\n" +
+	"\x05limit\x18\x06 \x01(\rR\x05limit\x12!\n" +
+	"\fwindow_start\x18\a \x01(\x03R\vwindowStart\x12\x1a\n" +
+	"\brequests\x18\b \x01(\rR\brequests\x12\x1e\n" +
+	"\n" +
+	"operations\x18\t \x01(\rR\n" +
+	"operations\x12\x1a\n" +
+	"\bexpected\x18\n" +
+	" \x01(\bR\bexpected\x12\x14\n" +
+	"\x05share\x18\v \x01(\x01R\x05share\x12\x1f\n" +
+	"\vusual_share\x18\f \x01(\x01R\n" +
+	"usualShare\x12/\n" +
+	"\x05grown\x18\r \x03(\v2\x19.ember.v1.OperationGrowthR\x05grown\x12\x1a\n" +
+	"\bservices\x18\x0e \x01(\rR\bservices\x12!\n" +
+	"\fown_visitors\x18\x0f \x01(\rR\vownVisitors\x12%\n" +
+	"\x0ewindow_seconds\x18\x10 \x01(\rR\rwindowSeconds\x12\x1a\n" +
+	"\bcampaign\x18\x11 \x01(\tR\bcampaign\x12\x18\n" +
+	"\arefused\x18\x14 \x01(\rR\arefused\x12\x1c\n" +
+	"\taddresses\x18\x15 \x01(\rR\taddresses\x12\x14\n" +
+	"\x05tried\x18\x16 \x03(\tR\x05triedB\b\n" +
+	"\x06_usualB\f\n" +
+	"\n" +
+	"_own_usual\"l\n" +
+	"\x0fOperationGrowth\x12\x1c\n" +
+	"\toperation\x18\x01 \x01(\tR\toperation\x12\x1a\n" +
+	"\brequests\x18\x02 \x01(\rR\brequests\x12\x1f\n" +
+	"\vusual_share\x18\x03 \x01(\x01R\n" +
+	"usualShare\"\xd6\x03\n" +
+	"\x10SequenceEvidence\x123\n" +
+	"\asubject\x18\x01 \x01(\x0e2\x19.ember.v1.SequenceSubjectR\asubject\x12-\n" +
+	"\x12previous_operation\x18\x02 \x01(\tR\x11previousOperation\x122\n" +
+	"\x15previous_request_hash\x18\x03 \x01(\tR\x13previousRequestHash\x12#\n" +
+	"\rsame_resource\x18\x04 \x01(\bR\fsameResource\x12\x1a\n" +
+	"\x06gap_us\x18\x05 \x01(\x04H\x00R\x05gapUs\x88\x01\x01\x12%\n" +
+	"\x0euncertainty_us\x18\x06 \x01(\x04R\runcertaintyUs\x12+\n" +
+	"\x0fexpected_gap_us\x18\a \x01(\x04H\x01R\rexpectedGapUs\x88\x01\x01\x12\x1a\n" +
+	"\bsubjects\x18\b \x01(\rR\bsubjects\x12/\n" +
+	"\x13transition_subjects\x18\t \x01(\rR\x12transitionSubjects\x12\x1d\n" +
+	"\n" +
+	"usual_next\x18\n" +
+	" \x03(\tR\tusualNextB\t\n" +
+	"\a_gap_usB\x12\n" +
+	"\x10_expected_gap_usJ\x04\b\v\x10\fJ\x04\b\f\x10\r\"\x93\x03\n" +
 	"\x15InvestigationEvidence\x125\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x1d.ember.v1.InvestigationReasonR\x06reason\x121\n" +
 	"\aoutcome\x18\x02 \x01(\x0e2\x17.ember.v1.EffectOutcomeR\aoutcome\x12\x1a\n" +
@@ -2254,7 +2828,7 @@ const file_ember_v1_report_proto_rawDesc = "" +
 	"\fTextEvidence\x12\x14\n" +
 	"\x05score\x18\x01 \x01(\x01R\x05score\x12\x1c\n" +
 	"\tthreshold\x18\x02 \x01(\x01R\tthreshold\x12\x10\n" +
-	"\x03p50\x18\x03 \x01(\x01R\x03p50*\xb0\x03\n" +
+	"\x03p50\x18\x03 \x01(\x01R\x03p50*\x9c\x05\n" +
 	"\bDetector\x12\x18\n" +
 	"\x14DETECTOR_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aDETECTOR_UNKNOWN_OPERATION\x10\x01\x12\x18\n" +
@@ -2271,7 +2845,15 @@ const file_ember_v1_report_proto_rawDesc = "" +
 	"\x1aDETECTOR_UNSEEN_CHAR_CLASS\x10\v\x12\x19\n" +
 	"\x15DETECTOR_UNSEEN_SHAPE\x10\f\x12\x1a\n" +
 	"\x16DETECTOR_UNLIKELY_TEXT\x10\r\x12\x1a\n" +
-	"\x16DETECTOR_INVESTIGATION\x10\x0e*\xb7\x01\n" +
+	"\x16DETECTOR_INVESTIGATION\x10\x0e\x12\x1c\n" +
+	"\x18DETECTOR_RARE_TRANSITION\x10\x0f\x12\x1c\n" +
+	"\x18DETECTOR_FAST_TRANSITION\x10\x10\x12\x1f\n" +
+	"\x1bDETECTOR_FAST_UPDATE_DELETE\x10\x11\x12\x1a\n" +
+	"\x16DETECTOR_CALLER_VOLUME\x10\x12\x12\x1e\n" +
+	"\x1aDETECTOR_OPERATION_CALLERS\x10\x13\x12\x18\n" +
+	"\x14DETECTOR_SERVICE_MIX\x10\x14\x12\x1c\n" +
+	"\x18DETECTOR_TENANT_VISITORS\x10\x15\x12\x19\n" +
+	"\x15DETECTOR_CLIENT_PROBE\x10\x16*\xb7\x01\n" +
 	"\tFieldKind\x12\x1a\n" +
 	"\x16FIELD_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13FIELD_KIND_LEARNING\x10\x01\x12\x18\n" +
@@ -2287,7 +2869,11 @@ const file_ember_v1_report_proto_rawDesc = "" +
 	"\x0fVALUE_TYPE_BOOL\x10\x03\x12\x13\n" +
 	"\x0fVALUE_TYPE_NULL\x10\x04\x12\x15\n" +
 	"\x11VALUE_TYPE_OBJECT\x10\x05\x12\x14\n" +
-	"\x10VALUE_TYPE_ARRAY\x10\x06*\xd6\x03\n" +
+	"\x10VALUE_TYPE_ARRAY\x10\x06*l\n" +
+	"\x0fSequenceSubject\x12 \n" +
+	"\x1cSEQUENCE_SUBJECT_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15SEQUENCE_SUBJECT_USER\x10\x01\x12\x1c\n" +
+	"\x18SEQUENCE_SUBJECT_SESSION\x10\x02*\xd6\x03\n" +
 	"\x13InvestigationReason\x12$\n" +
 	" INVESTIGATION_REASON_UNSPECIFIED\x10\x00\x12(\n" +
 	"$INVESTIGATION_REASON_PROCESS_STARTED\x10\x01\x12*\n" +
@@ -2319,74 +2905,84 @@ func file_ember_v1_report_proto_rawDescGZIP() []byte {
 	return file_ember_v1_report_proto_rawDescData
 }
 
-var file_ember_v1_report_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_ember_v1_report_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_ember_v1_report_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_ember_v1_report_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_ember_v1_report_proto_goTypes = []any{
 	(Detector)(0),                 // 0: ember.v1.Detector
 	(FieldKind)(0),                // 1: ember.v1.FieldKind
 	(ValueType)(0),                // 2: ember.v1.ValueType
-	(InvestigationReason)(0),      // 3: ember.v1.InvestigationReason
-	(EffectOutcome)(0),            // 4: ember.v1.EffectOutcome
-	(*Report)(nil),                // 5: ember.v1.Report
-	(*Finding)(nil),               // 6: ember.v1.Finding
-	(*InvestigationEvidence)(nil), // 7: ember.v1.InvestigationEvidence
-	(*ProfileSignal)(nil),         // 8: ember.v1.ProfileSignal
-	(*SpanChange)(nil),            // 9: ember.v1.SpanChange
-	(*Magnitudes)(nil),            // 10: ember.v1.Magnitudes
-	(*Recurrence)(nil),            // 11: ember.v1.Recurrence
-	(*ValueCount)(nil),            // 12: ember.v1.ValueCount
-	(*NumberBucket)(nil),          // 13: ember.v1.NumberBucket
-	(*TypeCount)(nil),             // 14: ember.v1.TypeCount
-	(*OperationEvidence)(nil),     // 15: ember.v1.OperationEvidence
-	(*KeySetEvidence)(nil),        // 16: ember.v1.KeySetEvidence
-	(*RepeatEvidence)(nil),        // 17: ember.v1.RepeatEvidence
-	(*PresenceEvidence)(nil),      // 18: ember.v1.PresenceEvidence
-	(*TypeEvidence)(nil),          // 19: ember.v1.TypeEvidence
-	(*ValueEvidence)(nil),         // 20: ember.v1.ValueEvidence
-	(*NumericEvidence)(nil),       // 21: ember.v1.NumericEvidence
-	(*LengthEvidence)(nil),        // 22: ember.v1.LengthEvidence
-	(*CharClassEvidence)(nil),     // 23: ember.v1.CharClassEvidence
-	(*ShapeEvidence)(nil),         // 24: ember.v1.ShapeEvidence
-	(*TextEvidence)(nil),          // 25: ember.v1.TextEvidence
-	(*KeyValue)(nil),              // 26: ember.v1.KeyValue
+	(SequenceSubject)(0),          // 3: ember.v1.SequenceSubject
+	(InvestigationReason)(0),      // 4: ember.v1.InvestigationReason
+	(EffectOutcome)(0),            // 5: ember.v1.EffectOutcome
+	(*Report)(nil),                // 6: ember.v1.Report
+	(*Finding)(nil),               // 7: ember.v1.Finding
+	(*TrafficEvidence)(nil),       // 8: ember.v1.TrafficEvidence
+	(*OperationGrowth)(nil),       // 9: ember.v1.OperationGrowth
+	(*SequenceEvidence)(nil),      // 10: ember.v1.SequenceEvidence
+	(*InvestigationEvidence)(nil), // 11: ember.v1.InvestigationEvidence
+	(*ProfileSignal)(nil),         // 12: ember.v1.ProfileSignal
+	(*SpanChange)(nil),            // 13: ember.v1.SpanChange
+	(*Magnitudes)(nil),            // 14: ember.v1.Magnitudes
+	(*Recurrence)(nil),            // 15: ember.v1.Recurrence
+	(*ValueCount)(nil),            // 16: ember.v1.ValueCount
+	(*NumberBucket)(nil),          // 17: ember.v1.NumberBucket
+	(*TypeCount)(nil),             // 18: ember.v1.TypeCount
+	(*OperationEvidence)(nil),     // 19: ember.v1.OperationEvidence
+	(*KeySetEvidence)(nil),        // 20: ember.v1.KeySetEvidence
+	(*RepeatEvidence)(nil),        // 21: ember.v1.RepeatEvidence
+	(*PresenceEvidence)(nil),      // 22: ember.v1.PresenceEvidence
+	(*TypeEvidence)(nil),          // 23: ember.v1.TypeEvidence
+	(*ValueEvidence)(nil),         // 24: ember.v1.ValueEvidence
+	(*NumericEvidence)(nil),       // 25: ember.v1.NumericEvidence
+	(*LengthEvidence)(nil),        // 26: ember.v1.LengthEvidence
+	(*CharClassEvidence)(nil),     // 27: ember.v1.CharClassEvidence
+	(*ShapeEvidence)(nil),         // 28: ember.v1.ShapeEvidence
+	(*TextEvidence)(nil),          // 29: ember.v1.TextEvidence
+	(*KeyValue)(nil),              // 30: ember.v1.KeyValue
+	(TrafficMeasure)(0),           // 31: ember.v1.TrafficMeasure
 }
 var file_ember_v1_report_proto_depIdxs = []int32{
-	6,  // 0: ember.v1.Report.findings:type_name -> ember.v1.Finding
-	26, // 1: ember.v1.Report.service:type_name -> ember.v1.KeyValue
+	7,  // 0: ember.v1.Report.findings:type_name -> ember.v1.Finding
+	30, // 1: ember.v1.Report.service:type_name -> ember.v1.KeyValue
 	0,  // 2: ember.v1.Finding.detector:type_name -> ember.v1.Detector
 	1,  // 3: ember.v1.Finding.field_kind:type_name -> ember.v1.FieldKind
-	15, // 4: ember.v1.Finding.operation:type_name -> ember.v1.OperationEvidence
-	16, // 5: ember.v1.Finding.key_set:type_name -> ember.v1.KeySetEvidence
-	17, // 6: ember.v1.Finding.repeat:type_name -> ember.v1.RepeatEvidence
-	18, // 7: ember.v1.Finding.presence:type_name -> ember.v1.PresenceEvidence
-	19, // 8: ember.v1.Finding.value_type:type_name -> ember.v1.TypeEvidence
-	20, // 9: ember.v1.Finding.value:type_name -> ember.v1.ValueEvidence
-	21, // 10: ember.v1.Finding.numeric:type_name -> ember.v1.NumericEvidence
-	22, // 11: ember.v1.Finding.length:type_name -> ember.v1.LengthEvidence
-	23, // 12: ember.v1.Finding.char_class:type_name -> ember.v1.CharClassEvidence
-	24, // 13: ember.v1.Finding.shape:type_name -> ember.v1.ShapeEvidence
-	25, // 14: ember.v1.Finding.text:type_name -> ember.v1.TextEvidence
-	7,  // 15: ember.v1.Finding.investigation:type_name -> ember.v1.InvestigationEvidence
-	3,  // 16: ember.v1.InvestigationEvidence.reason:type_name -> ember.v1.InvestigationReason
-	4,  // 17: ember.v1.InvestigationEvidence.outcome:type_name -> ember.v1.EffectOutcome
-	8,  // 18: ember.v1.InvestigationEvidence.deviation:type_name -> ember.v1.ProfileSignal
-	11, // 19: ember.v1.InvestigationEvidence.recurrence:type_name -> ember.v1.Recurrence
-	0,  // 20: ember.v1.ProfileSignal.detector:type_name -> ember.v1.Detector
-	1,  // 21: ember.v1.ProfileSignal.field_kind:type_name -> ember.v1.FieldKind
-	10, // 22: ember.v1.ProfileSignal.range:type_name -> ember.v1.Magnitudes
-	9,  // 23: ember.v1.ProfileSignal.span:type_name -> ember.v1.SpanChange
-	2,  // 24: ember.v1.TypeCount.value_type:type_name -> ember.v1.ValueType
-	2,  // 25: ember.v1.TypeEvidence.observed:type_name -> ember.v1.ValueType
-	14, // 26: ember.v1.TypeEvidence.known:type_name -> ember.v1.TypeCount
-	12, // 27: ember.v1.ValueEvidence.known_values:type_name -> ember.v1.ValueCount
-	13, // 28: ember.v1.NumericEvidence.observed:type_name -> ember.v1.NumberBucket
-	12, // 29: ember.v1.CharClassEvidence.known:type_name -> ember.v1.ValueCount
-	12, // 30: ember.v1.ShapeEvidence.known_shapes:type_name -> ember.v1.ValueCount
-	31, // [31:31] is the sub-list for method output_type
-	31, // [31:31] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	19, // 4: ember.v1.Finding.operation:type_name -> ember.v1.OperationEvidence
+	20, // 5: ember.v1.Finding.key_set:type_name -> ember.v1.KeySetEvidence
+	21, // 6: ember.v1.Finding.repeat:type_name -> ember.v1.RepeatEvidence
+	22, // 7: ember.v1.Finding.presence:type_name -> ember.v1.PresenceEvidence
+	23, // 8: ember.v1.Finding.value_type:type_name -> ember.v1.TypeEvidence
+	24, // 9: ember.v1.Finding.value:type_name -> ember.v1.ValueEvidence
+	25, // 10: ember.v1.Finding.numeric:type_name -> ember.v1.NumericEvidence
+	26, // 11: ember.v1.Finding.length:type_name -> ember.v1.LengthEvidence
+	27, // 12: ember.v1.Finding.char_class:type_name -> ember.v1.CharClassEvidence
+	28, // 13: ember.v1.Finding.shape:type_name -> ember.v1.ShapeEvidence
+	29, // 14: ember.v1.Finding.text:type_name -> ember.v1.TextEvidence
+	11, // 15: ember.v1.Finding.investigation:type_name -> ember.v1.InvestigationEvidence
+	10, // 16: ember.v1.Finding.sequence:type_name -> ember.v1.SequenceEvidence
+	8,  // 17: ember.v1.Finding.traffic:type_name -> ember.v1.TrafficEvidence
+	31, // 18: ember.v1.TrafficEvidence.measure:type_name -> ember.v1.TrafficMeasure
+	9,  // 19: ember.v1.TrafficEvidence.grown:type_name -> ember.v1.OperationGrowth
+	3,  // 20: ember.v1.SequenceEvidence.subject:type_name -> ember.v1.SequenceSubject
+	4,  // 21: ember.v1.InvestigationEvidence.reason:type_name -> ember.v1.InvestigationReason
+	5,  // 22: ember.v1.InvestigationEvidence.outcome:type_name -> ember.v1.EffectOutcome
+	12, // 23: ember.v1.InvestigationEvidence.deviation:type_name -> ember.v1.ProfileSignal
+	15, // 24: ember.v1.InvestigationEvidence.recurrence:type_name -> ember.v1.Recurrence
+	0,  // 25: ember.v1.ProfileSignal.detector:type_name -> ember.v1.Detector
+	1,  // 26: ember.v1.ProfileSignal.field_kind:type_name -> ember.v1.FieldKind
+	14, // 27: ember.v1.ProfileSignal.range:type_name -> ember.v1.Magnitudes
+	13, // 28: ember.v1.ProfileSignal.span:type_name -> ember.v1.SpanChange
+	2,  // 29: ember.v1.TypeCount.value_type:type_name -> ember.v1.ValueType
+	2,  // 30: ember.v1.TypeEvidence.observed:type_name -> ember.v1.ValueType
+	18, // 31: ember.v1.TypeEvidence.known:type_name -> ember.v1.TypeCount
+	16, // 32: ember.v1.ValueEvidence.known_values:type_name -> ember.v1.ValueCount
+	17, // 33: ember.v1.NumericEvidence.observed:type_name -> ember.v1.NumberBucket
+	16, // 34: ember.v1.CharClassEvidence.known:type_name -> ember.v1.ValueCount
+	16, // 35: ember.v1.ShapeEvidence.known_shapes:type_name -> ember.v1.ValueCount
+	36, // [36:36] is the sub-list for method output_type
+	36, // [36:36] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_ember_v1_report_proto_init() }
@@ -2395,6 +2991,7 @@ func file_ember_v1_report_proto_init() {
 		return
 	}
 	file_ember_v1_event_proto_init()
+	file_ember_v1_traffic_proto_init()
 	file_ember_v1_report_proto_msgTypes[1].OneofWrappers = []any{
 		(*Finding_Operation)(nil),
 		(*Finding_KeySet)(nil),
@@ -2408,14 +3005,18 @@ func file_ember_v1_report_proto_init() {
 		(*Finding_Shape)(nil),
 		(*Finding_Text)(nil),
 		(*Finding_Investigation)(nil),
+		(*Finding_Sequence)(nil),
+		(*Finding_Traffic)(nil),
 	}
+	file_ember_v1_report_proto_msgTypes[2].OneofWrappers = []any{}
+	file_ember_v1_report_proto_msgTypes[4].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ember_v1_report_proto_rawDesc), len(file_ember_v1_report_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   21,
+			NumEnums:      6,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

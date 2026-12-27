@@ -33,7 +33,8 @@ type InstanceRegistration struct {
 	// Kind of that node: `service` or `database_cluster`.
 	Kind string `protobuf:"bytes,6,opt,name=kind,proto3" json:"kind,omitempty"`
 	// A `database_cluster` only: the server addresses services reach the cluster at, each normalized
-	// (docs/contract.md, "Server addresses"); at most 16. The platform keeps only their keyed hashes.
+	// (docs/contract.md, "Server addresses"); at most 1000, and no more than the tenant's limit. The platform keeps only
+	// their keyed hashes.
 	Addresses []string `protobuf:"bytes,7,rep,name=addresses,proto3" json:"addresses,omitempty"`
 	// What operators call the instance: 1-256 bytes without control characters; need not be unique.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
