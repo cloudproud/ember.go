@@ -71,6 +71,12 @@ calls each request makes, from the spans of your database and HTTP clients. Use 
 clients, and a `database/sql` wrapper such as [otelsql](https://github.com/XSAM/otelsql) that sets `db.system.name` and
 `db.operation.name` (`SELECT`, `INSERT`, …). Pass the request's context to every call, or its span leaves the trace.
 
+Events follow Ember's operation standard 1.0 with full capture: an operation is the method and the pattern
+`http.ServeMux` matched. A nested mux keeps the full pattern when you register it there
+(`outer.Handle("/api/", inner)` with `inner.HandleFunc("GET /api/orders/{id}", …)`). `http.StripPrefix` hides the inner
+match from the middleware, so every request below it is learned as `/api/`. Without a match, the request path is the
+route.
+
 Name background work to have Ember learn it as well: start a consumer or internal root span with a static
 `ember.job`, never an id or an argument, in at most 128 of `A-Za-z0-9_./{}:*$[]-`:
 
