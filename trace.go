@@ -2,10 +2,14 @@ package ember
 
 import (
 	"context"
+	"slices"
+	"strings"
 
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace"
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
+	"google.golang.org/protobuf/proto"
 )
 
 // TraceClient returns an otlptrace.Client that queues the service's spans.
@@ -53,6 +57,7 @@ func (t traceClient) UploadTraces(_ context.Context, spans []*tracepb.ResourceSp
 			}
 		}
 	}
+	spans = c.sql.sanitize(spans)
 	item, _, err := captureItem(captureTraces, &coltracepb.ExportTraceServiceRequest{ResourceSpans: spans}, exportOTLP)
 	if err != nil {
 		c.counts.errors.Add(1)
@@ -61,4 +66,98 @@ func (t traceClient) UploadTraces(_ context.Context, spans []*tracepb.ResourceSp
 	}
 	c.shipper.enqueue(item, records)
 	return nil
+}
+
+// Copy only the affected spans and their enclosing lists. The exporter
+// borrows the caller's messages, including any spans shared between scopes.
+func (p *sqlParser) sanitize(in []*tracepb.ResourceSpans) []*tracepb.ResourceSpans {
+	var out []*tracepb.ResourceSpans
+	for i, rs := range in {
+		for j, scope := range rs.GetScopeSpans() {
+			for k, span := range scope.GetSpans() {
+				if span.GetKind() != tracepb.Span_SPAN_KIND_CLIENT {
+					continue
+				}
+				clean := p.sqlSpan(span)
+				if clean == span {
+					continue
+				}
+				if out == nil {
+					out = slices.Clone(in)
+				}
+				if out[i] == rs {
+					out[i] = &tracepb.ResourceSpans{Resource: rs.Resource, SchemaUrl: rs.SchemaUrl, ScopeSpans: slices.Clone(rs.ScopeSpans)}
+				}
+				scopes := out[i].ScopeSpans
+				if scopes[j] == scope {
+					scopes[j] = &tracepb.ScopeSpans{Scope: scope.Scope, SchemaUrl: scope.SchemaUrl, Spans: slices.Clone(scope.Spans)}
+				}
+				scopes[j].Spans[k] = clean
+			}
+		}
+	}
+	if out != nil {
+		return out
+	}
+	return in
+}
+
+func (p *sqlParser) sqlSpan(span *tracepb.Span) *tracepb.Span {
+	var system, legacy string
+	var text, statement *commonpb.KeyValue
+	var operation, parameters bool
+	for _, a := range span.Attributes {
+		switch a.GetKey() {
+		case "db.system.name":
+			system = a.GetValue().GetStringValue()
+		case "db.system":
+			legacy = a.GetValue().GetStringValue()
+		case "db.operation.name", "db.operation":
+			// Edge-core understands both names, also db.namespace and db.name.
+			operation = operation || a.GetValue().GetStringValue() != ""
+		case "db.query.text":
+			text = a
+		case "db.statement":
+			statement = a
+		default:
+			parameters = parameters || strings.HasPrefix(a.GetKey(), "db.query.parameter.")
+		}
+	}
+	if system == "" {
+		system = legacy
+	}
+	if system != "postgresql" && system != "mysql" && system != "mariadb" || text == nil && statement == nil && !parameters {
+		return span
+	}
+	clean := proto.CloneOf(span)
+	clean.Attributes = slices.DeleteFunc(clean.Attributes, func(a *commonpb.KeyValue) bool {
+		switch a.GetKey() {
+		case "db.query.text", "db.statement":
+			return true
+		case "db.query.template":
+			return text != nil || statement != nil
+		case "db.operation.name":
+			return !operation
+		}
+		return strings.HasPrefix(a.GetKey(), "db.query.parameter.")
+	})
+	source, omit := text, p.omitText
+	if source == nil {
+		source, omit = statement, p.omitStatement
+	}
+	if source == nil || omit {
+		return clean
+	}
+	command, template := p.parse(source.GetValue().GetStringValue(), system != "postgresql")
+	add := func(key, value string) {
+		clean.Attributes = append(clean.Attributes, &commonpb.KeyValue{Key: key,
+			Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: value}}})
+	}
+	if !operation && command != "" {
+		add("db.operation.name", command)
+	}
+	if template != "" {
+		add("db.query.template", template)
+	}
+	return clean
 }

@@ -65,20 +65,25 @@ var (
 	interpretedWasm = wasmFactory(wazero.NewRuntimeConfigInterpreter)
 )
 
-// Compile lazily on the registration worker, once per engine. Only immutable
-// code is shared: each registration owns a new anonymous module and memory.
-func wasmFactory(config func() wazero.RuntimeConfig) producerFactory {
+// Only immutable code is shared; each guest owns its memory.
+func wasmCompiler(config func() wazero.RuntimeConfig, wasm []byte, pages uint32) func() (wazero.Runtime, wazero.CompiledModule) {
 	ctx := context.Background()
-	compile := sync.OnceValues(func() (wazero.Runtime, wazero.CompiledModule) {
-		r := wazero.NewRuntimeWithConfig(ctx, config().WithMemoryLimitPages(4096)) // 256 MiB per guest
+	return sync.OnceValues(func() (wazero.Runtime, wazero.CompiledModule) {
+		r := wazero.NewRuntimeWithConfig(ctx, config().WithMemoryLimitPages(pages))
 		if _, err := wasi_snapshot_preview1.Instantiate(ctx, r); err == nil {
-			if code, err := r.CompileModule(ctx, coreWasm); err == nil {
+			if code, err := r.CompileModule(ctx, wasm); err == nil {
 				return r, code
 			}
 		}
 		r.Close(ctx)
 		return nil, nil
 	})
+}
+
+// Compile lazily on the registration worker, once per engine.
+func wasmFactory(config func() wazero.RuntimeConfig) producerFactory {
+	ctx := context.Background()
+	compile := wasmCompiler(config, coreWasm, 4096) // 256 MiB per guest
 	return func(registration []byte) producer {
 		r, code := compile()
 		if r == nil {
@@ -169,10 +174,12 @@ func (p *wasmProducer) seal(raw []byte, w io.Writer) error {
 	return err
 }
 
-func (p *wasmProducer) close() {
+func (p *wasmProducer) close() { closeWasm(p.mod) }
+
+func closeWasm(mod api.Module) {
 	// Discard the whole guest, including allocator slack and the Rust stack.
-	mem := p.mod.Memory()
+	mem := mod.Memory()
 	data, _ := mem.Read(0, mem.Size())
 	clear(data)
-	p.mod.Close(context.Background())
+	mod.Close(context.Background())
 }

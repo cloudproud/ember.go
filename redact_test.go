@@ -376,7 +376,7 @@ func TestRedactionSettings(t *testing.T) {
 				t.Fatal(err)
 			}
 			c.Close(t.Context())
-			settings, err := redaction(tc.rules, IdentityKey(tc.key))
+			settings, err := redaction(c.cfg.Redact, IdentityKey(tc.key))
 			if err != nil {
 				t.Fatal(err)
 			}

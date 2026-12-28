@@ -50,13 +50,8 @@ func (k IdentityKey) LogValue() slog.Value { return slog.StringValue(k.String())
 func (k IdentityKey) MarshalText() ([]byte, error) { return []byte(k.String()), nil }
 
 // redaction returns the encoded Redaction every producer of the client gets,
-// from the configuration or else the environment; empty when nothing is set.
-// It holds a copy of the identity key. The rules are left to edge-core.
+// empty when nothing is set. It holds a copy of the identity key.
 func redaction(rules string, key IdentityKey) ([]byte, error) {
-	rules = strings.TrimSpace(rules)
-	if rules == "" {
-		rules = strings.TrimSpace(os.Getenv("EMBER_REDACT"))
-	}
 	k := bytes.Trim(key, asciiSpace)
 	if len(k) == 0 {
 		var err error

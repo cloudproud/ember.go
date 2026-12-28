@@ -9,7 +9,7 @@ telemetry, not requests.
 From your service's module with Go 1.25 or newer:
 
 ```sh
-go get github.com/cloudproud/ember.go@v0.7.0
+go get github.com/cloudproud/ember.go@v0.8.0
 ```
 
 The SDK embeds the sealing module and runs it with [wazero](https://wazero.io/). No cgo, C compiler, Rust
@@ -97,6 +97,22 @@ or the environment variable `EMBER_API_URL`; the configured value wins. It follo
 With a disposable service and a private key file, `EMBER_SERVICE=shop EMBER_KEY_FILE=/etc/ember/shop.key go run ./cmd/smoke`
 from this repository sends one synthetic request and one span and waits for acceptance.
 
+## Capture SQL templates
+
+For PostgreSQL, MySQL, or MariaDB, configure your instrumentation to set `db.system.name` to `postgresql`, `mysql`,
+or `mariadb` on `CLIENT` spans. When a span includes `db.query.text`, Ember replaces literals with `?` and sends
+the result as `db.query.template`. It drops the original SQL and `db.query.parameter.*` before queuing the span,
+even if it can't produce a template. It skips statements longer than 8,192 bytes rather than cutting them short.
+
+Ember keeps your `db.operation.name` or derives a known command such as `SELECT` from the statement. It also
+accepts the older `db.system`, `db.statement`, `db.operation`, and `db.name` attributes. It preserves `db.namespace`,
+the server address and port, `db.connection.id`, `db.response.returned_rows`, and `db.response.affected_rows`
+when your driver reports them. It doesn't query the database or assume a missing count is zero.
+
+Templates retain identifiers such as table and column names. To hide them, set `EMBER_REDACT=span.db.query.template`.
+A rule that removes the source statement also prevents Ember from deriving a template from it. Keep SQL out of
+span names and error messages: the template conversion applies only to the statement attributes above.
+
 ## Recognize clients that change address
 
 A scanner that changes its address often keeps its software. Ember compares what that software shows of itself, each
@@ -175,8 +191,8 @@ field names and span names are never redacted, so keep secrets out of them. Bodi
 Maps and lists in span attributes have paths like JSON's: `span.app.config.value`, `span.app.items[].sku`.
 
 A secret that nothing names needs a rule: a generic field such as `value` (`body.setting.value`), a token in a path
-(`path.id`, `span.url.path`) or in free text such as `Bearer …` in an error (`event.exception.message`), and SQL that
-gives a secret no column name, such as `INSERT` without a column list (`span.db.query.text`). Name only what your
+(`path.id`, `span.url.path`) or in free text such as `Bearer …` in an error (`event.exception.message`), and SQL
+outside the client spans above that gives a secret no column name (`span.db.query.text`). Name only what your
 service needs: Ember sees `[redacted]` for a value a rule removes, so it can no longer learn from it or detect an
 attack in it. To keep a value the defaults remove, except it: `!query.session_id`.
 
@@ -205,18 +221,19 @@ client, err := ember.New(ctx, ember.Config{Service: "shop", Key: key, Runtime: e
 ```
 
 Each registration gets isolated WebAssembly memory. Compilation runs once per engine in the background,
-not on the request path. Sealing failures drop the batch; no runtime sends unsealed data.
+not on the request path. Sealing failures drop the batch; no runtime sends unsealed data. All three options use
+the embedded WebAssembly SQL parser on the first SQL export, including when you choose native sealing.
 
 ### Optional native build
 
 On Linux x86-64 with glibc and a C compiler, download the archive for the installed SDK version:
 
 ```sh
-mkdir -p .ember/v0.7.0
-curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.7.0/libedge_core-linux-amd64.a \
-  -o .ember/v0.7.0/libedge_core.a
+mkdir -p .ember/v0.8.0
+curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.8.0/libedge_core-linux-amd64.a \
+  -o .ember/v0.8.0/libedge_core.a
 export CGO_ENABLED=1
-export CGO_LDFLAGS="-L$PWD/.ember/v0.7.0 ${CGO_LDFLAGS:-}"
+export CGO_LDFLAGS="-L$PWD/.ember/v0.8.0 ${CGO_LDFLAGS:-}"
 go build -tags ember_native ./...
 ```
 
@@ -236,7 +253,7 @@ make check-gen           # compares emberpb/ with the pinned protos; needs proto
 `make runtime` runs automatically. It verifies the [Ember runtime](https://github.com/cloudproud/ember.runtime/releases)
 assets pinned by `runtime.version` and `runtime.sha256` and installs them in `data/runtime/`. To update, run
 `make runtime-update VERSION=vX.Y.Z` with Cosign installed, then `make refresh gen`, and commit the pins,
-`edge_core.wasm` and `emberpb/` together. Set `RUNTIME_SOURCE` to the absolute path of a local release directory to
+`edge_core.wasm`, `ember_sql.wasm`, and `emberpb/` together. Set `RUNTIME_SOURCE` to the absolute path of a local release directory to
 use its files instead of downloading them.
 
 Pull requests test the default build. Pushes to `main` and version tags also test native sealing. Pushing a `vX.Y.Z`

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := build
-RUNTIME_ASSETS := edge_core.wasm libedge_core-linux-amd64.a ember-proto.tar.gz
+RUNTIME_ASSETS := edge_core.wasm ember_sql.wasm libedge_core-linux-amd64.a ember-proto.tar.gz
 include runtime.mk
 
 .PHONY: build package lint test smoke build-all lint-all test-all wasm native refresh gen check-gen generate
@@ -7,9 +7,11 @@ include runtime.mk
 # Build exactly what a module consumer gets. Only refresh changes the embedded runtime.
 wasm: runtime
 	cmp edge_core.wasm "$(RUNTIME_DIR)/edge_core.wasm" || { echo 'Run make refresh to update edge_core.wasm.' >&2; exit 1; }
+	cmp ember_sql.wasm "$(RUNTIME_DIR)/ember_sql.wasm" || { echo 'Run make refresh to update ember_sql.wasm.' >&2; exit 1; }
 
 refresh: runtime
 	cp "$(RUNTIME_DIR)/edge_core.wasm" edge_core.wasm
+	cp "$(RUNTIME_DIR)/ember_sql.wasm" ember_sql.wasm
 
 build: wasm
 	CGO_ENABLED=0 go build ./...

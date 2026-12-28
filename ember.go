@@ -152,6 +152,7 @@ type Client struct {
 	log      *slog.Logger
 	platform *platform // nil without Key
 	shipper  *shipper  // nil without Key
+	sql      sqlParser
 	stop     context.CancelFunc
 	counts   counters
 	recMu    sync.Mutex
@@ -259,6 +260,10 @@ func New(_ context.Context, cfg Config) (*Client, error) {
 	cfg.InstanceName, cfg.InstanceParams = name, params
 	var settings []byte
 	if platformURL != nil {
+		cfg.Redact = strings.TrimSpace(cfg.Redact)
+		if cfg.Redact == "" {
+			cfg.Redact = strings.TrimSpace(os.Getenv("EMBER_REDACT"))
+		}
 		if settings, err = redaction(cfg.Redact, cfg.IdentityKey); err != nil {
 			return nil, err
 		}
@@ -270,6 +275,7 @@ func New(_ context.Context, cfg Config) (*Client, error) {
 	}
 	c := &Client{cfg: cfg, log: log}
 	if platformURL != nil {
+		c.sql.configure(cfg.Runtime, cfg.Redact)
 		c.platform = newPlatform(platformURL, cfg.Key.enrollment, cfg.Service, cfg.InstanceName, cfg.InstanceParams, log,
 			&c.counts.errors, factory, settings)
 		c.shipper = newShipper(c.platform, cfg.QueueBytes, &c.counts)
@@ -321,6 +327,7 @@ func (c *Client) Close(ctx context.Context) error {
 			return
 		}
 		c.closeErr = c.shipper.close(ctx)
+		c.sql.close()
 		c.stop()
 		<-c.platform.done
 		if inst, _ := c.platform.instance(); inst != nil {
