@@ -54,8 +54,8 @@ type Statement struct {
 	// Count is how many rows came back, or were created, changed or deleted. It
 	// is at least len(Rows). A change that counts none did nothing.
 	Count int64
-	// Columns names the columns of Rows. When two have the same name, only the
-	// statement counts, not its rows.
+	// Columns names the columns of Rows, all that the statement selects and in its
+	// order, by which two of one name are told apart.
 	Columns []string
 	// Rows are the rows that came back, each with a value per column. The first
 	// 12 count.
@@ -180,7 +180,6 @@ type statement struct {
 	bound, names []byte // encoded fields of Statement
 	count        uint64
 	columns      []byte // encoded fields of Rows
-	twice        bool   // two columns have one name
 	cells        []byte // encoded fields of Rows
 	rows         int
 }
@@ -301,11 +300,8 @@ func (a *access) statement(text string, dialect Dialect, args []driver.NamedValu
 		}
 	}
 	st.columns = make([]byte, 0, 16*len(columns))
-	for i, name := range columns {
+	for _, name := range columns {
 		st.columns = appendString(st.columns, rowsColumns, validUTF8(name))
-		st.twice = st.twice || slices.ContainsFunc(columns[:i], func(other string) bool {
-			return len(other) == len(name) && strings.EqualFold(other, name)
-		})
 	}
 	a.statements = append(a.statements, st)
 	if !write {
@@ -323,18 +319,14 @@ func (a *access) add(st *statement, n uint64, cells []byte) {
 		return
 	}
 	st.count += n
-	switch {
-	case cells == nil || st.rows == maxRows:
-	case st.twice:
-		// Nothing says of which table each of the two is.
-		a.partial = true
-	default:
-		if st.rows == 1 {
-			st.cells = slices.Grow(st.cells, (maxRows-1)*len(cells)) // more rows are likely, of about this size
-		}
-		st.cells = append(st.cells, cells...)
-		st.rows++
+	if cells == nil || st.rows == maxRows {
+		return
 	}
+	if st.rows == 1 {
+		st.cells = slices.Grow(st.cells, (maxRows-1)*len(cells)) // more rows are likely, of about this size
+	}
+	st.cells = append(st.cells, cells...)
+	st.rows++
 }
 
 // signedIn returns the id of the person, "" when nobody is signed in.

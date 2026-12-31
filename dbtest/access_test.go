@@ -610,16 +610,19 @@ func (d database) one(t *testing.T, wrapping string, person map[string]any, quer
 	return got
 }
 
-// Of rows with two columns of one name nothing says which is whose, so only the
-// statement counts.
+// Rows come by position, so of two columns with one name the platform reads whose
+// each is.
 func TestTwoColumnsOfOneName(t *testing.T) {
+	const from = " from orders o join customers c on c.id = o.customer_id order by o.id"
 	for _, d := range databases(t) {
 		for _, wrapping := range wrappings {
 			t.Run(d.name+"/"+wrapping, func(t *testing.T) {
-				for _, columns := range []string{"o.id, c.id", "o.id, o.state, c.id as " + d.quoted("ID")} {
-					got := d.one(t, wrapping, map[string]any{"id": 7012345},
-						"select "+columns+" from orders o join customers c on c.id = o.customer_id", 2)
-					if want := "who id:number\nread orders 2\npartial"; got != want {
+				for columns, want := range map[string]string{
+					"o.id, c.id, o.customer_id":                "[ id:number customers_id=id customer_id=id ] [ id:number customers_id:number customer_id:number ]",
+					"c.id, o.state, o.id as " + d.quoted("ID"): "[ customers_id=id state:word id:number ] [ customers_id:number state:word id:number ]",
+				} {
+					got := d.one(t, wrapping, map[string]any{"id": 7012345}, "select "+columns+from, 2)
+					if want = "who id:number\nread orders 2 " + want; got != want {
 						t.Errorf("%s: got %s\nwant %s", columns, got, want)
 					}
 				}

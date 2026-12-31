@@ -334,7 +334,8 @@ func TestAccessStatementFields(t *testing.T) {
 	if sts[1].Count != 5 || sts[1].Rows != nil {
 		t.Errorf("an update %v", sts[1])
 	}
-	if sts[2].Count != 1 || sts[2].Rows != nil || !ev.Access.Partial {
+	if sts[2].Count != 1 || !reflect.DeepEqual(sts[2].Rows.GetColumns(), []string{"id", "ID"}) ||
+		!reflect.DeepEqual(cellValues(sts[2].Rows.GetCells()), []any{int64(1), int64(2)}) || ev.Access.Partial {
 		t.Errorf("two columns of one name %v, partial %t", sts[2], ev.Access.Partial)
 	}
 	claims := ev.Access.Claims
