@@ -29,7 +29,7 @@ const (
 	Signal_SIGNAL_REQUEST_START Signal = 1
 	// The sending process finished the request.
 	Signal_SIGNAL_REQUEST_END Signal = 2
-	// The request uses a database connection.
+	// From now on the request uses a database connection, or no request does. Sent before the first statement.
 	Signal_SIGNAL_DATABASE_CONNECTION Signal = 3
 )
 
@@ -146,7 +146,8 @@ func (x *Submission) GetTraces() []byte {
 type RequestSignal struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Signal Signal                 `protobuf:"varint,1,opt,name=signal,proto3,enum=ember.v1.Signal" json:"signal,omitempty"`
-	// The request's key (`Event.request`).
+	// The request's key (`Event.request`). Empty in a SIGNAL_DATABASE_CONNECTION: the sending service holds the connection
+	// open, and no request uses it from now on.
 	Request string `protobuf:"bytes,2,opt,name=request,proto3" json:"request,omitempty"`
 	// SIGNAL_DATABASE_CONNECTION: the server's id of the connection (`Connection.server_id`).
 	Connection uint64 `protobuf:"varint,3,opt,name=connection,proto3" json:"connection,omitempty"`

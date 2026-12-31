@@ -127,7 +127,9 @@ type Stats struct {
 	// source merge.
 	Source string `protobuf:"bytes,7,opt,name=source,proto3" json:"source,omitempty"`
 	// Of the source `sequence` only, whose statistics have no scopes; `events` counts the requests compared.
-	Sequences     *Sequences `protobuf:"bytes,8,opt,name=sequences,proto3" json:"sequences,omitempty"`
+	Sequences *Sequences `protobuf:"bytes,8,opt,name=sequences,proto3" json:"sequences,omitempty"`
+	// Of the source `http` only: who did what with which records. Absent when no observation said it.
+	Access        *Deeds `protobuf:"bytes,9,opt,name=access,proto3" json:"access,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -214,6 +216,13 @@ func (x *Stats) GetSource() string {
 func (x *Stats) GetSequences() *Sequences {
 	if x != nil {
 		return x.Sequences
+	}
+	return nil
+}
+
+func (x *Stats) GetAccess() *Deeds {
+	if x != nil {
+		return x.Access
 	}
 	return nil
 }
@@ -728,14 +737,14 @@ var File_ember_v1_stats_proto protoreflect.FileDescriptor
 
 const file_ember_v1_stats_proto_rawDesc = "" +
 	"\n" +
-	"\x14ember/v1/stats.proto\x12\bember.v1\x1a\x16ember/v1/profile.proto\x1a\x15ember/v1/report.proto\x1a\x17ember/v1/sequence.proto\"\xab\x01\n" +
+	"\x14ember/v1/stats.proto\x12\bember.v1\x1a\x15ember/v1/access.proto\x1a\x16ember/v1/profile.proto\x1a\x15ember/v1/report.proto\x1a\x17ember/v1/sequence.proto\"\xab\x01\n" +
 	"\n" +
 	"StatsDelta\x12\x12\n" +
 	"\x04node\x18\x01 \x01(\tR\x04node\x12!\n" +
 	"\fbucket_start\x18\x02 \x01(\x03R\vbucketStart\x12%\n" +
 	"\x0ebucket_seconds\x18\x03 \x01(\rR\rbucketSeconds\x12%\n" +
 	"\x05stats\x18\x04 \x01(\v2\x0f.ember.v1.StatsR\x05stats\x12\x12\n" +
-	"\x04peer\x18\x06 \x01(\tR\x04peerJ\x04\b\x05\x10\x06\"\xa4\x02\n" +
+	"\x04peer\x18\x06 \x01(\tR\x04peerJ\x04\b\x05\x10\x06\"\xcd\x02\n" +
 	"\x05Stats\x12\x16\n" +
 	"\x06schema\x18\x01 \x01(\rR\x06schema\x12\x16\n" +
 	"\x06events\x18\x02 \x01(\x04R\x06events\x12,\n" +
@@ -746,7 +755,8 @@ const file_ember_v1_stats_proto_rawDesc = "" +
 	"\adropped\x18\x05 \x01(\x04R\adropped\x12\x1e\n" +
 	"\vhash_key_id\x18\x06 \x01(\tR\thashKeyId\x12\x16\n" +
 	"\x06source\x18\a \x01(\tR\x06source\x121\n" +
-	"\tsequences\x18\b \x01(\v2\x13.ember.v1.SequencesR\tsequences\"P\n" +
+	"\tsequences\x18\b \x01(\v2\x13.ember.v1.SequencesR\tsequences\x12'\n" +
+	"\x06access\x18\t \x01(\v2\x0f.ember.v1.DeedsR\x06access\"P\n" +
 	"\x0eOperationStats\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12*\n" +
 	"\x05scope\x18\x02 \x01(\v2\x14.ember.v1.ScopeStatsR\x05scope\"\x82\x01\n" +
@@ -820,33 +830,35 @@ var file_ember_v1_stats_proto_goTypes = []any{
 	(*ContainerStats)(nil), // 6: ember.v1.ContainerStats
 	(*Sketch)(nil),         // 7: ember.v1.Sketch
 	(*Sequences)(nil),      // 8: ember.v1.Sequences
-	(*TypeCount)(nil),      // 9: ember.v1.TypeCount
-	(*ValueCount)(nil),     // 10: ember.v1.ValueCount
-	(*CharClasses)(nil),    // 11: ember.v1.CharClasses
-	(*ContainerKey)(nil),   // 12: ember.v1.ContainerKey
+	(*Deeds)(nil),          // 9: ember.v1.Deeds
+	(*TypeCount)(nil),      // 10: ember.v1.TypeCount
+	(*ValueCount)(nil),     // 11: ember.v1.ValueCount
+	(*CharClasses)(nil),    // 12: ember.v1.CharClasses
+	(*ContainerKey)(nil),   // 13: ember.v1.ContainerKey
 }
 var file_ember_v1_stats_proto_depIdxs = []int32{
 	1,  // 0: ember.v1.StatsDelta.stats:type_name -> ember.v1.Stats
 	3,  // 1: ember.v1.Stats.global:type_name -> ember.v1.ScopeStats
 	2,  // 2: ember.v1.Stats.operations:type_name -> ember.v1.OperationStats
 	8,  // 3: ember.v1.Stats.sequences:type_name -> ember.v1.Sequences
-	3,  // 4: ember.v1.OperationStats.scope:type_name -> ember.v1.ScopeStats
-	4,  // 5: ember.v1.ScopeStats.fields:type_name -> ember.v1.FieldStats
-	6,  // 6: ember.v1.ScopeStats.containers:type_name -> ember.v1.ContainerStats
-	9,  // 7: ember.v1.FieldStats.types:type_name -> ember.v1.TypeCount
-	10, // 8: ember.v1.FieldStats.values:type_name -> ember.v1.ValueCount
-	7,  // 9: ember.v1.FieldStats.numbers:type_name -> ember.v1.Sketch
-	7,  // 10: ember.v1.FieldStats.length:type_name -> ember.v1.Sketch
-	10, // 11: ember.v1.FieldStats.shapes:type_name -> ember.v1.ValueCount
-	11, // 12: ember.v1.FieldStats.chars:type_name -> ember.v1.CharClasses
-	5,  // 13: ember.v1.FieldStats.samples:type_name -> ember.v1.TrigramBag
-	7,  // 14: ember.v1.FieldStats.scores:type_name -> ember.v1.Sketch
-	12, // 15: ember.v1.ContainerStats.keys:type_name -> ember.v1.ContainerKey
-	16, // [16:16] is the sub-list for method output_type
-	16, // [16:16] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	9,  // 4: ember.v1.Stats.access:type_name -> ember.v1.Deeds
+	3,  // 5: ember.v1.OperationStats.scope:type_name -> ember.v1.ScopeStats
+	4,  // 6: ember.v1.ScopeStats.fields:type_name -> ember.v1.FieldStats
+	6,  // 7: ember.v1.ScopeStats.containers:type_name -> ember.v1.ContainerStats
+	10, // 8: ember.v1.FieldStats.types:type_name -> ember.v1.TypeCount
+	11, // 9: ember.v1.FieldStats.values:type_name -> ember.v1.ValueCount
+	7,  // 10: ember.v1.FieldStats.numbers:type_name -> ember.v1.Sketch
+	7,  // 11: ember.v1.FieldStats.length:type_name -> ember.v1.Sketch
+	11, // 12: ember.v1.FieldStats.shapes:type_name -> ember.v1.ValueCount
+	12, // 13: ember.v1.FieldStats.chars:type_name -> ember.v1.CharClasses
+	5,  // 14: ember.v1.FieldStats.samples:type_name -> ember.v1.TrigramBag
+	7,  // 15: ember.v1.FieldStats.scores:type_name -> ember.v1.Sketch
+	13, // 16: ember.v1.ContainerStats.keys:type_name -> ember.v1.ContainerKey
+	17, // [17:17] is the sub-list for method output_type
+	17, // [17:17] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_ember_v1_stats_proto_init() }
@@ -854,6 +866,7 @@ func file_ember_v1_stats_proto_init() {
 	if File_ember_v1_stats_proto != nil {
 		return
 	}
+	file_ember_v1_access_proto_init()
 	file_ember_v1_profile_proto_init()
 	file_ember_v1_report_proto_init()
 	file_ember_v1_sequence_proto_init()
