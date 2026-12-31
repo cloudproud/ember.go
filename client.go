@@ -17,6 +17,7 @@ import (
 type requestState struct {
 	principal atomic.Pointer[string]
 	actor     atomic.Pointer[string]
+	access    *access // nil when none is collected
 
 	mu          sync.Mutex
 	fingerprint []*emberpb.KeyValue // sorted by key
@@ -29,7 +30,8 @@ type requestStateKey struct{}
 // event carries it, and reports carry its keyed hash (ADR 0020), so findings of
 // one principal can be correlated. Call it from
 // authentication middleware or handlers that Middleware wraps; the last call
-// wins. Outside such a request it does nothing.
+// wins. Without it, the id SetPerson got is the principal. Outside such a request
+// it does nothing.
 func SetPrincipal(ctx context.Context, principal string) {
 	if s, ok := ctx.Value(requestStateKey{}).(*requestState); ok {
 		s.principal.Store(&principal)

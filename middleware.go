@@ -39,9 +39,10 @@ const httpSource = "http"
 // span gets the matched route as http.route, which the server span's creator
 // cannot know and the platform needs to analyze the trace. Handlers
 // call SetPrincipal with the principal they authenticated, SetActor with
-// the actor when Config.Actor cannot read it from the request, and
-// SetFingerprint with what else they know of the client's software. The order of
-// the request's headers is not sent: net/http does not tell it.
+// the actor when Config.Actor cannot read it from the request, SetPerson
+// with the signed-in person's record, and SetFingerprint with what else they know
+// of the client's software. The order of the request's headers is not sent:
+// net/http does not tell it.
 func (c *Client) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -52,6 +53,9 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 		actor := c.cfg.Actor.received(r, client)
 
 		state := &requestState{}
+		if c.ignored != nil {
+			state.access = &access{ignored: c.ignored}
+		}
 		if digest := c.receivedJA4(r, proxied); digest != "" {
 			state.setFingerprint("tls.ja4", digest)
 		}
@@ -115,6 +119,13 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 			if p := state.principal.Load(); p != nil {
 				principal = validUTF8(*p)
 			}
+			var did *emberpb.Access
+			if a := state.access; a != nil {
+				if principal == "" {
+					principal = a.signedIn()
+				}
+				did = a.take(route != "")
+			}
 			if a := state.actor.Load(); a != nil {
 				actor = *a
 			} else if c.cfg.Actor.fn != nil {
@@ -140,6 +151,7 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 				Actor:         capActor(actor),
 				Fingerprint:   state.takeFingerprint(),
 				DurationUs:    uint64(duration.Microseconds()),
+				Access:        did,
 			})
 		}()
 		next.ServeHTTP(rw, r2)
