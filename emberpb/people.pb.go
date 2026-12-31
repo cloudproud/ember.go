@@ -22,23 +22,24 @@ const (
 )
 
 // Who did what with a service in a day and which of its things they used, `checks.people` (ADR 0037): what a later day is
-// compared with. Only what was not refused, of people the service named. People and values are the first 8 bytes of their
-// keyed hashes; nothing else is known of them.
+// compared with. Only what a handler took and did (2xx, 3xx or an unknown status), of people the service named. People and values
+// are the first 8 bytes of their keyed hashes; nothing else is known of them.
 type People struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Ascending, at most 20,000: the lowest, so that they are the same people every day.
 	Users []uint64 `protobuf:"fixed64,1,rep,packed,name=users,proto3" json:"users,omitempty"`
 	// The requests of each.
 	Requests []uint32 `protobuf:"varint,2,rep,packed,name=requests,proto3" json:"requests,omitempty"`
-	// Kinds of request, by the text of their operation, at most 2,000.
+	// Kinds of request, by the text of their operation, at most 2,000: those known from before first, then of every person as many.
 	Kinds []string `protobuf:"bytes,3,rep,name=kinds,proto3" json:"kinds,omitempty"`
 	// Of each user, the places in `kinds` of what they did.
 	Did []*Places `protobuf:"bytes,4,rep,name=did,proto3" json:"did,omitempty"`
-	// Where a thing was named: a route and a field (`/orders/{id} path.id`), at most 2,000.
+	// Where a thing was named: a route and a field (`/orders/{id} path.id`), at most 2,000: those known from before first, then of
+	// every person as many.
 	Places []string `protobuf:"bytes,5,rep,name=places,proto3" json:"places,omitempty"`
-	// At most 50,000: those with the lowest values.
+	// At most 50,000: those known from before first, then of every person as many, those with the lowest values.
 	Used []*Used `protobuf:"bytes,6,rep,name=used,proto3" json:"used,omitempty"`
-	// The users of each address that at least 3 and at most 60 of them came from.
+	// The users of each address that at least 3 and at most 60 of them came from, and not over half of all.
 	Near          []*Places `protobuf:"bytes,7,rep,name=near,proto3" json:"near,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -171,7 +172,8 @@ func (x *Places) GetAt() []uint32 {
 type Used struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Place uint32                 `protobuf:"varint,1,opt,name=place,proto3" json:"place,omitempty"`
-	Value uint64                 `protobuf:"fixed64,2,opt,name=value,proto3" json:"value,omitempty"`
+	// Of a part of a path, with all parts before it.
+	Value uint64 `protobuf:"fixed64,2,opt,name=value,proto3" json:"value,omitempty"`
 	// Places in `users`, at most 21: with more it is nobody's in particular.
 	By            []uint32 `protobuf:"varint,3,rep,packed,name=by,proto3" json:"by,omitempty"`
 	unknownFields protoimpl.UnknownFields

@@ -231,7 +231,7 @@ type ConnectionBinding struct {
 	Server string `protobuf:"bytes,2,opt,name=server,proto3" json:"server,omitempty"`
 	// The server's id of the connection (`Connection.server_id`), not 0.
 	Connection uint64 `protobuf:"varint,3,opt,name=connection,proto3" json:"connection,omitempty"`
-	// Unix millis when the sensor signaled it.
+	// Unix millis when the sensor signaled it. 0: the producer does not know, never when it read the signal.
 	Ts int64 `protobuf:"varint,4,opt,name=ts,proto3" json:"ts,omitempty"`
 	// Stamped by the agent like `Event.process`.
 	Process       *Process `protobuf:"bytes,5,opt,name=process,proto3" json:"process,omitempty"`
@@ -695,7 +695,7 @@ type HashedBinding struct {
 	// Empty like `ConnectionBinding.request`.
 	Request    string `protobuf:"bytes,2,opt,name=request,proto3" json:"request,omitempty"`
 	Connection uint64 `protobuf:"varint,3,opt,name=connection,proto3" json:"connection,omitempty"`
-	// `ConnectionBinding.ts`; 0 from producers that do not send it.
+	// `ConnectionBinding.ts`; 0 when the producer does not know or send it.
 	Ts            int64 `protobuf:"varint,4,opt,name=ts,proto3" json:"ts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

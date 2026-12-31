@@ -490,7 +490,9 @@ type Report struct {
 	// Keyed hash of `Event.request` (ADR 0008, point 5), like `client_address_hash`: reports of one request share it.
 	RequestHash string `protobuf:"bytes,16,opt,name=request_hash,json=requestHash,proto3" json:"request_hash,omitempty"`
 	// Keyed hash of `Event.actor`, like `client_address_hash`.
-	ActorHash     string `protobuf:"bytes,17,opt,name=actor_hash,json=actorHash,proto3" json:"actor_hash,omitempty"`
+	ActorHash string `protobuf:"bytes,17,opt,name=actor_hash,json=actorHash,proto3" json:"actor_hash,omitempty"`
+	// There were more findings than a report keeps (`DetectConfig.max_findings`): these say nothing of what was left out.
+	FindingsCut   bool `protobuf:"varint,18,opt,name=findings_cut,json=findingsCut,proto3" json:"findings_cut,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -635,6 +637,13 @@ func (x *Report) GetActorHash() string {
 		return x.ActorHash
 	}
 	return ""
+}
+
+func (x *Report) GetFindingsCut() bool {
+	if x != nil {
+		return x.FindingsCut
+	}
+	return false
 }
 
 type Finding struct {
@@ -1032,9 +1041,9 @@ type AccessEvidence struct {
 	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Of the record, or of ROLE of whoever asked.
 	Column string `protobuf:"bytes,4,opt,name=column,proto3" json:"column,omitempty"`
-	// What was found there.
+	// What was found there. UNSPECIFIED for a GIVEN: any value.
 	Form Form `protobuf:"varint,5,opt,name=form,proto3,enum=ember.v1.Form" json:"form,omitempty"`
-	// Compared only with people who have the same value here; empty: with everybody.
+	// Compared only with people who have the same value here, `sort_form` and `sort_hash`; empty: with everybody.
 	Sort string `protobuf:"bytes,6,opt,name=sort,proto3" json:"sort,omitempty"`
 	// Of THEIRS and OWN: the columns of a person that say whose a record is.
 	Traits []string `protobuf:"bytes,7,rep,name=traits,proto3" json:"traits,omitempty"`
@@ -1045,6 +1054,8 @@ type AccessEvidence struct {
 	Seen     uint64  `protobuf:"varint,10,opt,name=seen,proto3" json:"seen,omitempty"`
 	// Of the value found there as the observation has it, 0 without one.
 	Hash          uint64 `protobuf:"fixed64,11,opt,name=hash,proto3" json:"hash,omitempty"`
+	SortForm      Form   `protobuf:"varint,12,opt,name=sort_form,json=sortForm,proto3,enum=ember.v1.Form" json:"sort_form,omitempty"`
+	SortHash      uint64 `protobuf:"fixed64,13,opt,name=sort_hash,json=sortHash,proto3" json:"sort_hash,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1156,9 +1167,23 @@ func (x *AccessEvidence) GetHash() uint64 {
 	return 0
 }
 
+func (x *AccessEvidence) GetSortForm() Form {
+	if x != nil {
+		return x.SortForm
+	}
+	return Form_FORM_UNSPECIFIED
+}
+
+func (x *AccessEvidence) GetSortHash() uint64 {
+	if x != nil {
+		return x.SortHash
+	}
+	return 0
+}
+
 // How much was too much in one hour, or in 6 hours for VISITORS. The amount is that of the last time it was reported: when
-// it passed the limit, went twice as far beyond it, or the hour closed. The enclosing report is of the last request counted
-// in it by then.
+// it passed the limit, went twice as far beyond it, or the hour closed, and of PROBES also when `refused` became all of
+// them, no longer was or is no longer known. The enclosing report is of the last request counted in it by then.
 type TrafficEvidence struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Measure TrafficMeasure         `protobuf:"varint,1,opt,name=measure,proto3,enum=ember.v1.TrafficMeasure" json:"measure,omitempty"`
@@ -1191,9 +1216,10 @@ type TrafficEvidence struct {
 	OwnVisitors   uint32 `protobuf:"varint,15,opt,name=own_visitors,json=ownVisitors,proto3" json:"own_visitors,omitempty"`
 	WindowSeconds uint32 `protobuf:"varint,16,opt,name=window_seconds,json=windowSeconds,proto3" json:"window_seconds,omitempty"`
 	Campaign      string `protobuf:"bytes,17,opt,name=campaign,proto3" json:"campaign,omitempty"`
-	// Of PROBES: how many of the operations were refused, how many addresses the client had, and the text of at most 8 of
-	// the operations, the refused ones first.
-	Refused       uint32   `protobuf:"varint,20,opt,name=refused,proto3" json:"refused,omitempty"`
+	// Of PROBES: how many of the operations were refused every time, how many addresses the client had, and the text of at most 8
+	// of the operations, those first, then the ones refused at least once. `refused` is absent when that is not known: not every
+	// request of the client was followed, or the report is from before this was counted.
+	Refused       *uint32  `protobuf:"varint,23,opt,name=refused,proto3,oneof" json:"refused,omitempty"`
 	Addresses     uint32   `protobuf:"varint,21,opt,name=addresses,proto3" json:"addresses,omitempty"`
 	Tried         []string `protobuf:"bytes,22,rep,name=tried,proto3" json:"tried,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1350,8 +1376,8 @@ func (x *TrafficEvidence) GetCampaign() string {
 }
 
 func (x *TrafficEvidence) GetRefused() uint32 {
-	if x != nil {
-		return x.Refused
+	if x != nil && x.Refused != nil {
+		return *x.Refused
 	}
 	return 0
 }
@@ -2785,7 +2811,7 @@ var File_ember_v1_report_proto protoreflect.FileDescriptor
 
 const file_ember_v1_report_proto_rawDesc = "" +
 	"\n" +
-	"\x15ember/v1/report.proto\x12\bember.v1\x1a\x15ember/v1/access.proto\x1a\x14ember/v1/event.proto\x1a\x16ember/v1/traffic.proto\"\xa5\x04\n" +
+	"\x15ember/v1/report.proto\x12\bember.v1\x1a\x15ember/v1/access.proto\x1a\x14ember/v1/event.proto\x1a\x16ember/v1/traffic.proto\"\xc8\x04\n" +
 	"\x06Report\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12'\n" +
 	"\x0fprofile_version\x18\x02 \x01(\tR\x0eprofileVersion\x12\x1c\n" +
@@ -2804,7 +2830,8 @@ const file_ember_v1_report_proto_rawDesc = "" +
 	"\x0eprincipal_hash\x18\x0e \x01(\tR\rprincipalHash\x12!\n" +
 	"\frequest_hash\x18\x10 \x01(\tR\vrequestHash\x12\x1d\n" +
 	"\n" +
-	"actor_hash\x18\x11 \x01(\tR\tactorHashJ\x04\b\x0f\x10\x10\"\xf0\t\n" +
+	"actor_hash\x18\x11 \x01(\tR\tactorHash\x12!\n" +
+	"\ffindings_cut\x18\x12 \x01(\bR\vfindingsCutJ\x04\b\x0f\x10\x10\"\xf0\t\n" +
 	"\aFinding\x12.\n" +
 	"\bdetector\x18\x01 \x01(\x0e2\x12.ember.v1.DetectorR\bdetector\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x122\n" +
@@ -2838,7 +2865,7 @@ const file_ember_v1_report_proto_rawDesc = "" +
 	"\x06access\x18\x1a \x01(\v2\x18.ember.v1.AccessEvidenceH\x00R\x06accessB\n" +
 	"\n" +
 	"\bevidenceB\x10\n" +
-	"\x0e_observed_hashJ\x04\b\x04\x10\x05\"\xb7\x02\n" +
+	"\x0e_observed_hashJ\x04\b\x04\x10\x05\"\x81\x03\n" +
 	"\x0eAccessEvidence\x12.\n" +
 	"\bquestion\x18\x01 \x01(\x0e2\x12.ember.v1.QuestionR\bquestion\x12\x1f\n" +
 	"\x03did\x18\x02 \x01(\x0e2\r.ember.v1.DidR\x03did\x12\x12\n" +
@@ -2851,7 +2878,9 @@ const file_ember_v1_report_proto_rawDesc = "" +
 	"\bexpected\x18\t \x01(\x01R\bexpected\x12\x12\n" +
 	"\x04seen\x18\n" +
 	" \x01(\x04R\x04seen\x12\x12\n" +
-	"\x04hash\x18\v \x01(\x06R\x04hash\"\x99\x05\n" +
+	"\x04hash\x18\v \x01(\x06R\x04hash\x12+\n" +
+	"\tsort_form\x18\f \x01(\x0e2\x0e.ember.v1.FormR\bsortForm\x12\x1b\n" +
+	"\tsort_hash\x18\r \x01(\x06R\bsortHash\"\xb0\x05\n" +
 	"\x0fTrafficEvidence\x122\n" +
 	"\ameasure\x18\x01 \x01(\x0e2\x18.ember.v1.TrafficMeasureR\ameasure\x12\x18\n" +
 	"\asubject\x18\x02 \x01(\tR\asubject\x12\x1a\n" +
@@ -2873,13 +2902,15 @@ const file_ember_v1_report_proto_rawDesc = "" +
 	"\bservices\x18\x0e \x01(\rR\bservices\x12!\n" +
 	"\fown_visitors\x18\x0f \x01(\rR\vownVisitors\x12%\n" +
 	"\x0ewindow_seconds\x18\x10 \x01(\rR\rwindowSeconds\x12\x1a\n" +
-	"\bcampaign\x18\x11 \x01(\tR\bcampaign\x12\x18\n" +
-	"\arefused\x18\x14 \x01(\rR\arefused\x12\x1c\n" +
+	"\bcampaign\x18\x11 \x01(\tR\bcampaign\x12\x1d\n" +
+	"\arefused\x18\x17 \x01(\rH\x02R\arefused\x88\x01\x01\x12\x1c\n" +
 	"\taddresses\x18\x15 \x01(\rR\taddresses\x12\x14\n" +
 	"\x05tried\x18\x16 \x03(\tR\x05triedB\b\n" +
 	"\x06_usualB\f\n" +
 	"\n" +
-	"_own_usual\"l\n" +
+	"_own_usualB\n" +
+	"\n" +
+	"\b_refusedJ\x04\b\x14\x10\x15\"l\n" +
 	"\x0fOperationGrowth\x12\x1c\n" +
 	"\toperation\x18\x01 \x01(\tR\toperation\x12\x1a\n" +
 	"\brequests\x18\x02 \x01(\rR\brequests\x12\x1f\n" +
@@ -3138,29 +3169,30 @@ var file_ember_v1_report_proto_depIdxs = []int32{
 	32, // 19: ember.v1.AccessEvidence.question:type_name -> ember.v1.Question
 	33, // 20: ember.v1.AccessEvidence.did:type_name -> ember.v1.Did
 	34, // 21: ember.v1.AccessEvidence.form:type_name -> ember.v1.Form
-	35, // 22: ember.v1.TrafficEvidence.measure:type_name -> ember.v1.TrafficMeasure
-	10, // 23: ember.v1.TrafficEvidence.grown:type_name -> ember.v1.OperationGrowth
-	3,  // 24: ember.v1.SequenceEvidence.subject:type_name -> ember.v1.SequenceSubject
-	4,  // 25: ember.v1.InvestigationEvidence.reason:type_name -> ember.v1.InvestigationReason
-	5,  // 26: ember.v1.InvestigationEvidence.outcome:type_name -> ember.v1.EffectOutcome
-	13, // 27: ember.v1.InvestigationEvidence.deviation:type_name -> ember.v1.ProfileSignal
-	16, // 28: ember.v1.InvestigationEvidence.recurrence:type_name -> ember.v1.Recurrence
-	0,  // 29: ember.v1.ProfileSignal.detector:type_name -> ember.v1.Detector
-	1,  // 30: ember.v1.ProfileSignal.field_kind:type_name -> ember.v1.FieldKind
-	15, // 31: ember.v1.ProfileSignal.range:type_name -> ember.v1.Magnitudes
-	14, // 32: ember.v1.ProfileSignal.span:type_name -> ember.v1.SpanChange
-	2,  // 33: ember.v1.TypeCount.value_type:type_name -> ember.v1.ValueType
-	2,  // 34: ember.v1.TypeEvidence.observed:type_name -> ember.v1.ValueType
-	19, // 35: ember.v1.TypeEvidence.known:type_name -> ember.v1.TypeCount
-	17, // 36: ember.v1.ValueEvidence.known_values:type_name -> ember.v1.ValueCount
-	18, // 37: ember.v1.NumericEvidence.observed:type_name -> ember.v1.NumberBucket
-	17, // 38: ember.v1.CharClassEvidence.known:type_name -> ember.v1.ValueCount
-	17, // 39: ember.v1.ShapeEvidence.known_shapes:type_name -> ember.v1.ValueCount
-	40, // [40:40] is the sub-list for method output_type
-	40, // [40:40] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	34, // 22: ember.v1.AccessEvidence.sort_form:type_name -> ember.v1.Form
+	35, // 23: ember.v1.TrafficEvidence.measure:type_name -> ember.v1.TrafficMeasure
+	10, // 24: ember.v1.TrafficEvidence.grown:type_name -> ember.v1.OperationGrowth
+	3,  // 25: ember.v1.SequenceEvidence.subject:type_name -> ember.v1.SequenceSubject
+	4,  // 26: ember.v1.InvestigationEvidence.reason:type_name -> ember.v1.InvestigationReason
+	5,  // 27: ember.v1.InvestigationEvidence.outcome:type_name -> ember.v1.EffectOutcome
+	13, // 28: ember.v1.InvestigationEvidence.deviation:type_name -> ember.v1.ProfileSignal
+	16, // 29: ember.v1.InvestigationEvidence.recurrence:type_name -> ember.v1.Recurrence
+	0,  // 30: ember.v1.ProfileSignal.detector:type_name -> ember.v1.Detector
+	1,  // 31: ember.v1.ProfileSignal.field_kind:type_name -> ember.v1.FieldKind
+	15, // 32: ember.v1.ProfileSignal.range:type_name -> ember.v1.Magnitudes
+	14, // 33: ember.v1.ProfileSignal.span:type_name -> ember.v1.SpanChange
+	2,  // 34: ember.v1.TypeCount.value_type:type_name -> ember.v1.ValueType
+	2,  // 35: ember.v1.TypeEvidence.observed:type_name -> ember.v1.ValueType
+	19, // 36: ember.v1.TypeEvidence.known:type_name -> ember.v1.TypeCount
+	17, // 37: ember.v1.ValueEvidence.known_values:type_name -> ember.v1.ValueCount
+	18, // 38: ember.v1.NumericEvidence.observed:type_name -> ember.v1.NumberBucket
+	17, // 39: ember.v1.CharClassEvidence.known:type_name -> ember.v1.ValueCount
+	17, // 40: ember.v1.ShapeEvidence.known_shapes:type_name -> ember.v1.ValueCount
+	41, // [41:41] is the sub-list for method output_type
+	41, // [41:41] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_ember_v1_report_proto_init() }
