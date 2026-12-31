@@ -236,8 +236,7 @@ numbers -9 to 9 and of the person's own words, numbers and keys. The person's `i
 - **Leave out a column** with a [redaction rule](#redact-values): `access.patients.diagnosis`, or `access.who.email` for a
   column of the person. Of a record Ember then only sees whether there is a value, of the person nothing. Columns with a
   secret name are left out without a rule. When a statement names such a column, this also holds for the name that the
-  statement gives it, such as `diagnosis AS d`. A rule cannot follow columns that a statement renames by their place, as
-  `patients AS p (a, b)` does.
+  statement gives it, such as `diagnosis AS d`.
 - **Leave out tables** your framework keeps for itself with `FrameworkTables: []string{"sessions", "cache"}` or
   `EMBER_FRAMEWORK_TABLES=sessions,cache`. This replaces the default, `session` and `sessions`. Names must match exactly.
 - **Switch it off** with `Access: ember.AccessOff` or `EMBER_ACCESS=0`. Then nothing of this is collected, and an `id` that you
@@ -249,8 +248,8 @@ Not observed are:
 - requests that no `http.ServeMux` pattern matched, and background jobs;
 - statements that do not start with `SELECT`, `INSERT`, `REPLACE`, `UPDATE`, `DELETE` or `WITH`, and what the database does by
   itself in triggers and procedures;
-- the records of a statement that starts with `WITH` or that reads from a query in place of a table, and of several statements
-  in one text;
+- the records of a statement that starts with `WITH`, that reads from a query in place of a table or that renames the table's
+  columns, as `patients AS p (a, b)` does, and of several statements in one text;
 - the records of the other tables that a statement joins. Their columns count as columns of the first table's records, under
   the name of their table: `select p.id, u.id from posts p join users u …` gives `id` and `users_id` of `posts`;
 - the records of queries brought together with `UNION`, `EXCEPT` or `INTERSECT`. Ember only sees that they read, and how many
