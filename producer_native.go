@@ -13,9 +13,12 @@ int ember_producer_redact(void *, const unsigned char *, size_t);
 int ember_producer_seal(const void *, const unsigned char *, size_t, unsigned char **, size_t *);
 void ember_producer_free(void *);
 void ember_bytes_free(unsigned char *, size_t);
+int ember_producer_reads_access(void);
 
 static inline void *service_producer(const unsigned char *registration, size_t len) {
-	return ember_producer_new(registration, len, "service");
+	// An older library lacks the symbol, so it does not link: it would seal the
+	// database's values in Event.access instead of dropping them.
+	return ember_producer_reads_access() ? ember_producer_new(registration, len, "service") : NULL;
 }
 */
 import "C"
