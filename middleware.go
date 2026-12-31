@@ -98,15 +98,18 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 			} else {
 				trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("http.route", template))
 			}
+			// Not inside parts: Go 1.25.0 and 1.26.0 build it there in memory that all
+			// requests share, so that one could get the status of another.
+			response := []*emberpb.KeyValue{
+				{Key: "status", Value: strconv.Itoa(status)},
+				{Key: "size", Value: strconv.FormatInt(rec.size, 10)},
+			}
 			parts := [...]emberpb.Part{
 				{Name: "path", Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: pathParams(route, r2)},
 				{Name: "query", Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: query},
 				{Name: "header", SourceWide: true, Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: headers},
 				{Name: "body", Encoding: bodyEncoding(r.Header.Get("Content-Type"))},
-				{Name: "response", Origin: emberpb.Origin_ORIGIN_SERVICE, Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: []*emberpb.KeyValue{
-					{Key: "status", Value: strconv.Itoa(status)},
-					{Key: "size", Value: strconv.FormatInt(rec.size, 10)},
-				}},
+				{Name: "response", Origin: emberpb.Origin_ORIGIN_SERVICE, Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: response},
 			}
 			if body != nil {
 				limit := c.cfg.MaxBodyBytes
