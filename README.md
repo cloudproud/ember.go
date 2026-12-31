@@ -21,7 +21,7 @@ Upgrading from v0.1.0? Remove the SDK's `CGO_LDFLAGS` and archive download unles
 Upgrading from v0.8.0? The SDK can now observe [who may do what](#who-may-do-what). It needs two things from you: a wrapped
 database driver and a call to `ember.SetPerson`. Without them it sends nothing new. To rule it out, set `EMBER_ACCESS=0` or
 `Access: ember.AccessOff`. The runtime it needs is built in; for [native sealing](#optional-native-build), download the
-archive of this version.
+archive of this version: an older one no longer links.
 
 Upgrading from v0.6.0? No code changes are needed. Events now also carry the request's duration, the caller's span id and,
 if you set it up, a [client fingerprint](#recognize-clients-that-change-address).
@@ -228,11 +228,14 @@ at most 64 bytes get that far. Of anything else, such as an amount, a time or a 
 A value that you write in the SQL itself is part of the text and stays on the host too.
 
 **What leaves the host**: names of tables and columns, how many records, the form of a value (such as a number, a word or a
-UUID), which columns match which columns of the person, and keyed hashes of record IDs, of short words such as `draft` and of
-the person's own columns. The person's `id` leaves as the principal: as a keyed hash, and inside the sealed evidence.
+UUID), which columns match which columns of the person, and keyed hashes of record IDs, of single words such as `draft`, of the
+numbers -9 to 9 and of the person's own words, numbers and keys. The person's `id` leaves as the principal: as a keyed hash, and inside the sealed evidence.
 
 - **Leave out a column** with a [redaction rule](#redact-values): `access.patients.diagnosis`, or `access.who.email` for a
-  column of the person. Ember then only sees whether there is a value. Columns with a secret name are left out without a rule.
+  column of the person. Of a record Ember then only sees whether there is a value, of the person nothing. Columns with a
+  secret name are left out without a rule. When a statement names such a column, this also holds for the name that the
+  statement gives it, such as `diagnosis AS d`. A rule cannot follow columns that a statement renames by their place, as
+  `patients AS p (a, b)` does.
 - **Leave out tables** your framework keeps for itself with `FrameworkTables: []string{"sessions", "cache"}` or
   `EMBER_FRAMEWORK_TABLES=sessions,cache`. This replaces the default, `session` and `sessions`. Names must match exactly.
 - **Switch it off** with `Access: ember.AccessOff` or `EMBER_ACCESS=0`. Then nothing of this is collected, and an `id` that you
@@ -242,12 +245,17 @@ Not observed are:
 
 - statements without the request's context, such as `db.Query` and `tx.Exec`, and those that you run through `sql.Conn.Raw`;
 - requests that no `http.ServeMux` pattern matched, and background jobs;
-- statements that do not start with `SELECT`, `INSERT`, `REPLACE`, `UPDATE` or `DELETE`, such as those with `WITH`, and what the
-  database does by itself in triggers and procedures;
-- tables that a statement joins, and all results but the first of several statements in one text;
+- statements that do not start with `SELECT`, `INSERT`, `REPLACE`, `UPDATE`, `DELETE` or `WITH`, and what the database does by
+  itself in triggers and procedures;
+- the records of a statement that starts with `WITH` or that reads from a query in place of a table, and of several statements
+  in one text;
+- the records of the other tables that a statement joins. Their columns count as columns of the first table's records;
+- the records of queries brought together with `UNION`, `EXCEPT` or `INTERSECT`. Ember only sees that they read, and how many
+  rows came back;
 - rows with two columns of the same name (`select a.id, b.id`), and rows that you count with `Next` but do not scan. The
   statement itself counts;
-- a change without `RETURNING` that you run with `QueryContext`: the driver does not say how many rows it changed;
+- an insert, update or delete without `RETURNING` that you run with `QueryContext`: the driver does not say how many rows it
+  changed;
 - through pgx, parameters of a type with its own `Value` method. Ember then only knows that there was one.
 
 The wrapper keeps the optional interfaces of your driver. Code that needs the driver's own connection gets it from the wrapper:
