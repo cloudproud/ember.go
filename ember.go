@@ -7,6 +7,10 @@
 // platform (Config.Key)
 // the client enrolls as an instance with the key's enrollment credential and
 // signs every request with an instance key it generates in memory (ADR 0010).
+//
+// With the database driver wrapped (WrapConnector, WrapDriver) and the signed-in
+// person named (SetPerson), a request's event also says which records it read
+// and changed, as names, forms and keyed hashes (Config.Access).
 package ember
 
 import (
@@ -129,6 +133,21 @@ type Config struct {
 	// its keyed hash, which ties the requests of one actor together. SetActor
 	// replaces it for a request. The zero Actor reads none.
 	Actor Actor
+	// Access turns off observing who may do what: which records the database
+	// gave and changed for a request (WrapConnector, WrapDriver,
+	// RecordStatement), for whom (SetPerson) and what the service said of it
+	// (Claim). It is on by default and needs SetPerson. The client's background
+	// worker turns it into names, forms and keyed hashes; no value of a record or
+	// a parameter leaves the host. Redact hides columns as access.TABLE.COLUMN
+	// and access.who.COLUMN. AccessOff and EMBER_ACCESS=0 each turn it off.
+	Access Access
+	// FrameworkTables names tables a framework keeps for itself, such as those
+	// of sessions, caches and queues: statements about them are not observed.
+	// Names are compared without case, with or without the schema. When it is
+	// nil, New reads the environment variable EMBER_FRAMEWORK_TABLES, separated
+	// by commas or whitespace; when that is empty too, session and sessions
+	// apply. An empty list observes every table.
+	FrameworkTables []string
 	// MaxBodyBytes is the capture limit of request bodies; defaults to 64 KiB.
 	MaxBodyBytes int
 	// QueueBytes bounds the encoded items waiting to be forwarded, including
@@ -137,7 +156,8 @@ type Config struct {
 	QueueBytes int
 	// Recorder, if set, receives every captured Event, length-delimited
 	// (protodelim), in the request goroutine, platform or not. Events carry
-	// request bodies and are not redacted; keep the file private.
+	// request bodies and the database's rows (Config.Access) and are not
+	// redacted; keep the file private.
 	Recorder io.Writer
 	// Logger receives the client's logs: registration refusals, an
 	// unreachable platform and other edge failures, which never fail the
@@ -153,6 +173,7 @@ type Client struct {
 	platform *platform // nil without Key
 	shipper  *shipper  // nil without Key
 	sql      sqlParser
+	ignored  map[string]bool // Config.FrameworkTables; nil when access is not observed
 	stop     context.CancelFunc
 	counts   counters
 	recMu    sync.Mutex
@@ -253,6 +274,10 @@ func New(_ context.Context, cfg Config) (*Client, error) {
 	if !cfg.Actor.valid() {
 		return nil, errors.New("ember: Actor names no header, cookie or function")
 	}
+	observe, err := observesAccess(cfg.Access)
+	if err != nil {
+		return nil, err
+	}
 	name, params, err := describeInstance(cfg.InstanceName, cfg.InstanceParams, time.Now())
 	if err != nil {
 		return nil, err
@@ -274,6 +299,9 @@ func New(_ context.Context, cfg Config) (*Client, error) {
 		log = slog.Default()
 	}
 	c := &Client{cfg: cfg, log: log}
+	if observe && (platformURL != nil || cfg.Recorder != nil) {
+		c.ignored = ignoredTables(cfg.FrameworkTables)
+	}
 	if platformURL != nil {
 		c.sql.configure(cfg.Runtime, cfg.Redact)
 		c.platform = newPlatform(platformURL, cfg.Key.enrollment, cfg.Service, cfg.InstanceName, cfg.InstanceParams, log,

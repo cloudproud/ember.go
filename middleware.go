@@ -39,9 +39,10 @@ const httpSource = "http"
 // span gets the matched route as http.route, which the server span's creator
 // cannot know and the platform needs to analyze the trace. Handlers
 // call SetPrincipal with the principal they authenticated, SetActor with
-// the actor when Config.Actor cannot read it from the request, and
-// SetFingerprint with what else they know of the client's software. The order of
-// the request's headers is not sent: net/http does not tell it.
+// the actor when Config.Actor cannot read it from the request, SetPerson
+// with the signed-in person's record, and SetFingerprint with what else they know
+// of the client's software. The order of the request's headers is not sent:
+// net/http does not tell it.
 func (c *Client) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -52,6 +53,9 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 		actor := c.cfg.Actor.received(r, client)
 
 		state := &requestState{}
+		if c.ignored != nil {
+			state.access = &access{ignored: c.ignored}
+		}
 		if digest := c.receivedJA4(r, proxied); digest != "" {
 			state.setFingerprint("tls.ja4", digest)
 		}
@@ -94,15 +98,18 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 			} else {
 				trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("http.route", template))
 			}
+			// Not inside parts: Go 1.25.0 and 1.26.0 build it there in memory that all
+			// requests share, so that one could get the status of another.
+			response := []*emberpb.KeyValue{
+				{Key: "status", Value: strconv.Itoa(status)},
+				{Key: "size", Value: strconv.FormatInt(rec.size, 10)},
+			}
 			parts := [...]emberpb.Part{
 				{Name: "path", Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: pathParams(route, r2)},
 				{Name: "query", Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: query},
 				{Name: "header", SourceWide: true, Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: headers},
 				{Name: "body", Encoding: bodyEncoding(r.Header.Get("Content-Type"))},
-				{Name: "response", Origin: emberpb.Origin_ORIGIN_SERVICE, Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: []*emberpb.KeyValue{
-					{Key: "status", Value: strconv.Itoa(status)},
-					{Key: "size", Value: strconv.FormatInt(rec.size, 10)},
-				}},
+				{Name: "response", Origin: emberpb.Origin_ORIGIN_SERVICE, Encoding: emberpb.Encoding_ENCODING_PAIRS, Pairs: response},
 			}
 			if body != nil {
 				limit := c.cfg.MaxBodyBytes
@@ -114,6 +121,13 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 			var principal string
 			if p := state.principal.Load(); p != nil {
 				principal = validUTF8(*p)
+			}
+			var did *emberpb.Access
+			if a := state.access; a != nil {
+				if principal == "" {
+					principal = a.signedIn()
+				}
+				did = a.take(route != "")
 			}
 			if a := state.actor.Load(); a != nil {
 				actor = *a
@@ -140,6 +154,7 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 				Actor:         capActor(actor),
 				Fingerprint:   state.takeFingerprint(),
 				DurationUs:    uint64(duration.Microseconds()),
+				Access:        did,
 			})
 		}()
 		next.ServeHTTP(rw, r2)

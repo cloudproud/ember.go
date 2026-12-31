@@ -217,7 +217,10 @@ type Event struct {
 	// carry the keys and the keyed hashes of the values.
 	Fingerprint []*KeyValue `protobuf:"bytes,21,rep,name=fingerprint,proto3" json:"fingerprint,omitempty"`
 	// `http` only: microseconds from `ts` until the response was complete; 0 when unknown. Not modeled.
-	DurationUs    uint64 `protobuf:"varint,22,opt,name=duration_us,json=durationUs,proto3" json:"duration_us,omitempty"`
+	DurationUs uint64 `protobuf:"varint,22,opt,name=duration_us,json=durationUs,proto3" json:"duration_us,omitempty"`
+	// `http` only: what the request did with which records, and for whom (ADR 0038). Never sealed: the observation carries what
+	// may leave the host.
+	Access        *Access `protobuf:"bytes,23,opt,name=access,proto3" json:"access,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -398,6 +401,13 @@ func (x *Event) GetDurationUs() uint64 {
 		return x.DurationUs
 	}
 	return 0
+}
+
+func (x *Event) GetAccess() *Access {
+	if x != nil {
+		return x.Access
+	}
+	return nil
 }
 
 type SpanTiming struct {
@@ -724,7 +734,7 @@ var File_ember_v1_event_proto protoreflect.FileDescriptor
 
 const file_ember_v1_event_proto_rawDesc = "" +
 	"\n" +
-	"\x14ember/v1/event.proto\x12\bember.v1\"\xdc\x05\n" +
+	"\x14ember/v1/event.proto\x12\bember.v1\x1a\x15ember/v1/access.proto\"\x86\x06\n" +
 	"\x05Event\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x0e\n" +
 	"\x02ts\x18\x02 \x01(\x03R\x02ts\x12\x19\n" +
@@ -750,7 +760,8 @@ const file_ember_v1_event_proto_rawDesc = "" +
 	"\x0eparent_span_id\x18\x14 \x01(\tR\fparentSpanId\x124\n" +
 	"\vfingerprint\x18\x15 \x03(\v2\x12.ember.v1.KeyValueR\vfingerprint\x12\x1f\n" +
 	"\vduration_us\x18\x16 \x01(\x04R\n" +
-	"durationUsJ\x04\b\x0f\x10\x10\"W\n" +
+	"durationUs\x12(\n" +
+	"\x06access\x18\x17 \x01(\v2\x10.ember.v1.AccessR\x06accessJ\x04\b\x0f\x10\x10\"W\n" +
 	"\n" +
 	"SpanTiming\x12\x17\n" +
 	"\aspan_id\x18\x01 \x01(\tR\x06spanId\x12\x19\n" +
@@ -811,22 +822,24 @@ var file_ember_v1_event_proto_goTypes = []any{
 	(*Connection)(nil), // 5: ember.v1.Connection
 	(*Part)(nil),       // 6: ember.v1.Part
 	(*KeyValue)(nil),   // 7: ember.v1.KeyValue
+	(*Access)(nil),     // 8: ember.v1.Access
 }
 var file_ember_v1_event_proto_depIdxs = []int32{
-	7, // 0: ember.v1.Event.operation:type_name -> ember.v1.KeyValue
-	6, // 1: ember.v1.Event.parts:type_name -> ember.v1.Part
-	4, // 2: ember.v1.Event.process:type_name -> ember.v1.Process
-	5, // 3: ember.v1.Event.connection:type_name -> ember.v1.Connection
-	3, // 4: ember.v1.Event.timings:type_name -> ember.v1.SpanTiming
-	7, // 5: ember.v1.Event.fingerprint:type_name -> ember.v1.KeyValue
-	1, // 6: ember.v1.Part.encoding:type_name -> ember.v1.Encoding
-	7, // 7: ember.v1.Part.pairs:type_name -> ember.v1.KeyValue
-	0, // 8: ember.v1.Part.origin:type_name -> ember.v1.Origin
-	9, // [9:9] is the sub-list for method output_type
-	9, // [9:9] is the sub-list for method input_type
-	9, // [9:9] is the sub-list for extension type_name
-	9, // [9:9] is the sub-list for extension extendee
-	0, // [0:9] is the sub-list for field type_name
+	7,  // 0: ember.v1.Event.operation:type_name -> ember.v1.KeyValue
+	6,  // 1: ember.v1.Event.parts:type_name -> ember.v1.Part
+	4,  // 2: ember.v1.Event.process:type_name -> ember.v1.Process
+	5,  // 3: ember.v1.Event.connection:type_name -> ember.v1.Connection
+	3,  // 4: ember.v1.Event.timings:type_name -> ember.v1.SpanTiming
+	7,  // 5: ember.v1.Event.fingerprint:type_name -> ember.v1.KeyValue
+	8,  // 6: ember.v1.Event.access:type_name -> ember.v1.Access
+	1,  // 7: ember.v1.Part.encoding:type_name -> ember.v1.Encoding
+	7,  // 8: ember.v1.Part.pairs:type_name -> ember.v1.KeyValue
+	0,  // 9: ember.v1.Part.origin:type_name -> ember.v1.Origin
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_ember_v1_event_proto_init() }
@@ -834,6 +847,7 @@ func file_ember_v1_event_proto_init() {
 	if File_ember_v1_event_proto != nil {
 		return
 	}
+	file_ember_v1_access_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

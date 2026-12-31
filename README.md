@@ -2,20 +2,26 @@
 
 Capture HTTP requests with `net/http` middleware and send OpenTelemetry spans through the same client. A background
 worker seals evidence locally and uploads signed batches. No agent or collector is required. A full queue drops
-telemetry, not requests.
+telemetry, not requests. Wrap your database driver too, and Ember can find requests in which somebody gets or changes a
+record that isn't theirs.
 
 ## Install
 
 From your service's module with Go 1.25 or newer:
 
 ```sh
-go get github.com/cloudproud/ember.go@v0.8.0
+go get github.com/cloudproud/ember.go@v0.9.0
 ```
 
 The SDK embeds the sealing module and runs it with [wazero](https://wazero.io/). No cgo, C compiler, Rust
 toolchain or separate downloads are required. You can build with `CGO_ENABLED=0 go build ./...`.
 
 Upgrading from v0.1.0? Remove the SDK's `CGO_LDFLAGS` and archive download unless you opt into native sealing.
+
+Upgrading from v0.8.0? The SDK can now observe [who may do what](#who-may-do-what). It needs two things from you: a wrapped
+database driver and a call to `ember.SetPerson`. Without them it sends nothing new. To rule it out, set `EMBER_ACCESS=0` or
+`Access: ember.AccessOff`. The runtime it needs is built in; for [native sealing](#optional-native-build), download the
+archive of this version: an older one no longer links.
 
 Upgrading from v0.6.0? No code changes are needed. Events now also carry the request's duration, the caller's span id and,
 if you set it up, a [client fingerprint](#recognize-clients-that-change-address).
@@ -92,7 +98,7 @@ defer span.End()
 To reach the edge API at another URL than the key's, set `ember.Config.APIURL` (for example `https://edge.example.com`)
 or the environment variable `EMBER_API_URL`; the configured value wins. It follows the same rules as the key's URL
 (HTTPS outside loopback unless `EMBER_ALLOW_INSECURE_HTTP=1`), and `ember.New` refuses an invalid one.
-`client.Stats()` reports queued items sent or dropped. Leave `Config.Recorder` unset in production: it writes raw events.
+`client.Stats()` reports queued items sent or dropped. Leave `Config.Recorder` unset in production: it writes raw events, with request bodies and database rows.
 
 With a disposable service and a private key file, `EMBER_SERVICE=shop EMBER_KEY_FILE=/etc/ember/shop.key go run ./cmd/smoke`
 from this repository sends one synthetic request and one span and waits for acceptance.
@@ -107,7 +113,8 @@ even if it can't produce a template. It skips statements longer than 8,192 bytes
 Ember keeps your `db.operation.name` or derives a known command such as `SELECT` from the statement. It also
 accepts the older `db.system`, `db.statement`, `db.operation`, and `db.name` attributes. It preserves `db.namespace`,
 the server address and port, `db.connection.id`, `db.response.returned_rows`, and `db.response.affected_rows`
-when your driver reports them. It doesn't query the database or assume a missing count is zero.
+when your driver reports them. It doesn't query the database or assume a missing count is zero. This is about spans only:
+what the SDK reads of parameters and rows is under [Who may do what](#who-may-do-what).
 
 Templates retain identifiers such as table and column names. To hide them, set `EMBER_REDACT=span.db.query.template`.
 A rule that removes the source statement also prevents Ember from deriving a template from it. Keep SQL out of
@@ -155,6 +162,111 @@ keeps at most 32 pairs.
 
 To send none of this, set `Redact` or `EMBER_REDACT` to `fingerprint, header.user-agent`, with `header.client-ja4` for a
 header you named. `fingerprint.app.version` removes one pair.
+
+## Who may do what
+
+Ember finds requests in which somebody reads or changes a record that is not theirs to touch. For that the SDK compares two
+things below your own checks: which records the database gave or changed in a request, and who asked.
+
+```go
+connector, err := mysql.NewConnector(cfg) // any database/sql driver
+if err != nil {
+    log.Fatal(err)
+}
+db := sql.OpenDB(ember.WrapConnector(connector, ember.DialectMySQL))
+```
+
+Use `ember.DialectMySQL` for MySQL and MariaDB, and `ember.DialectStandard` for PostgreSQL and SQLite. If you open by name,
+register the wrapped driver first:
+
+```go
+sql.Register("ember-pgx", ember.WrapDriver(stdlib.GetDefaultDriver(), ember.DialectStandard))
+db, err := sql.Open("ember-pgx", dsn)
+```
+
+Libraries on top of `database/sql` work when you give them this `*sql.DB`. `otelsql` works around the wrapper and inside it.
+Then say who is signed in, in a handler or middleware that `client.Middleware` wraps:
+
+```go
+ember.SetPerson(ctx, map[string]any{"id": user.ID, "role": user.Role, "shop_id": user.ShopID}) // from the user's own row
+ember.Claim(ctx, "update-order", allowed, "orders") // optional: what your own check said, about which table
+```
+
+**Pass the request's context to every statement** (`QueryContext`, `ExecContext`, also on a `Tx` or `Stmt`): it tells whose
+request the statement is part of. Without `ember.SetPerson` and an `id`, nothing is sent. An `id` is an integer, a text or a
+UUID; a number that you decoded from JSON into an `any` is a `float64`, so convert it. The `id` also becomes the request's
+principal, unless you call `ember.SetPrincipal`.
+
+pgx's own interface does not pass through `database/sql`. Tell Ember yourself, once a statement succeeded:
+
+```go
+const query = "select customer_id, status from orders where id = $1"
+var customer int64
+var status string
+if err := pool.QueryRow(ctx, query, id).Scan(&customer, &status); err != nil {
+    return err
+}
+ember.RecordStatement(ctx, ember.Statement{Text: query, Args: []any{id},
+    Columns: []string{"customer_id", "status"}, Rows: [][]any{{customer, status}}})
+
+const update = "update orders set status = $1 where id = $2"
+tag, err := pool.Exec(ctx, update, "paid", id)
+if err != nil {
+    return err
+}
+ember.RecordStatement(ctx, ember.Statement{Text: update, Args: []any{"paid", id}, Count: tag.RowsAffected()})
+```
+
+`Columns` and `Rows` hold every column that the statement selects, in its order. Two can have the same name.
+
+**What the SDK reads**: the SQL text, the values you bind, how many rows a statement gave or changed, and the first 12 rows as
+your code reads them. It never fetches a row or runs a query of its own. From Go 1.27 on it can ask the driver twice for a
+column of a row that your code just scanned. At most 64 statements and 64 KiB count per request; of the statements at most 48
+are reads, so that later changes still fit.
+
+**What stays on the host**: every value of a row and a parameter. They wait in your process's memory, where the background
+worker reads them and throws them away; the sealed event does not have them either. Only integers, booleans, UUIDs and texts of
+at most 64 bytes get that far. Of anything else, such as an amount, a time or a long text, the SDK notes only that it is there.
+A value that you write in the SQL itself is part of the text and stays on the host too.
+
+**What leaves the host**: names of tables and columns, how many records, the form of a value (such as a number, a word or a
+UUID), which columns match which columns of the person, and keyed hashes of record IDs, of single words such as `draft`, of the
+numbers -9 to 9 and of the person's own words, numbers and keys. The person's `id` leaves as the principal: as a keyed hash, and inside the sealed evidence.
+
+- **Leave out a column** with a [redaction rule](#redact-values): `access.patients.diagnosis`, or `access.who.email` for a
+  column of the person. Of a record Ember then only sees whether there is a value, of the person nothing. Columns with a
+  secret name are left out without a rule. When a statement names such a column, this also holds for the name that the
+  statement gives it, such as `diagnosis AS d`.
+- **Leave out tables** your framework keeps for itself with `FrameworkTables: []string{"sessions", "cache"}` or
+  `EMBER_FRAMEWORK_TABLES=sessions,cache`. This replaces the default, `session` and `sessions`. Names must match exactly.
+- **Switch it off** with `Access: ember.AccessOff` or `EMBER_ACCESS=0`. Then nothing of this is collected, and an `id` that you
+  pass to `ember.SetPerson` is no principal.
+
+Not observed are:
+
+- statements without the request's context, such as `db.Query` and `tx.Exec`, and those that you run through `sql.Conn.Raw`;
+- requests that no `http.ServeMux` pattern matched, and background jobs;
+- statements that do not start with `SELECT`, `INSERT`, `REPLACE`, `UPDATE`, `DELETE` or `WITH`, and what the database does by
+  itself in triggers and procedures;
+- the records of a statement that starts with `WITH`, that reads from a query in place of a table or that renames the table's
+  columns, as `patients AS p (a, b)` does, and of several statements in one text;
+- the records of the other tables that a statement joins. Their columns count as columns of the first table's records, under
+  the name of their table: `select p.id, u.id from posts p join users u …` gives `id` and `users_id` of `posts`;
+- the records of queries brought together with `UNION`, `EXCEPT` or `INTERSECT`. Ember only sees that they read, and how many
+  rows came back;
+- rows that you count with `Next` but do not scan. The statement itself counts;
+- an insert, update or delete without `RETURNING` that you run with `QueryContext`: the driver does not say how many rows it
+  changed;
+- through pgx, parameters of a type with its own `Value` method. Ember then only knows that there was one.
+
+The wrapper keeps the optional interfaces of your driver. Code that needs the driver's own connection gets it from the wrapper:
+
+```go
+err := conn.Raw(func(c any) error {
+    pgxConn := c.(interface{ Raw() driver.Conn }).Raw().(*stdlib.Conn).Conn()
+    return pgxConn.Ping(ctx)
+})
+```
 
 ## Redact values
 
@@ -229,11 +341,11 @@ the embedded WebAssembly SQL parser on the first SQL export, including when you 
 On Linux x86-64 with glibc and a C compiler, download the archive for the installed SDK version:
 
 ```sh
-mkdir -p .ember/v0.8.0
-curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.8.0/libedge_core-linux-amd64.a \
-  -o .ember/v0.8.0/libedge_core.a
+mkdir -p .ember/v0.9.0
+curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.9.0/libedge_core-linux-amd64.a \
+  -o .ember/v0.9.0/libedge_core.a
 export CGO_ENABLED=1
-export CGO_LDFLAGS="-L$PWD/.ember/v0.8.0 ${CGO_LDFLAGS:-}"
+export CGO_LDFLAGS="-L$PWD/.ember/v0.9.0 ${CGO_LDFLAGS:-}"
 go build -tags ember_native ./...
 ```
 
@@ -247,8 +359,20 @@ Use Go, GNU Make, curl, tar and sha256sum on Linux:
 ```sh
 make lint test           # both WebAssembly engines, without cgo
 make lint-all test-all   # also native sealing; needs a C compiler and glibc
+make test-databases      # the database/sql wrapper with real drivers; part of make test
 make check-gen           # compares emberpb/ with the pinned protos; needs protoc 36.2
 ```
+
+The tests with real drivers are a module of their own in `dbtest/`, so that no driver ends up in your `go.sum`. They always run
+on SQLite, and on PostgreSQL and MariaDB when `EMBER_TEST_PGSQL` and `EMBER_TEST_MYSQL` name an empty database of each:
+
+```sh
+EMBER_TEST_PGSQL='postgres://postgres:test@127.0.0.1:5432/shop?sslmode=disable' \
+EMBER_TEST_MYSQL='root:test@tcp(127.0.0.1:3306)/shop' make test-databases
+```
+
+`go test -run '^$' -bench Request` in `dbtest/` measures what a request with 5 statements of 10 rows costs. `go generate` writes
+the wrapper's types, one for each set of optional interfaces that a driver can have.
 
 `make runtime` runs automatically. It verifies the [Ember runtime](https://github.com/cloudproud/ember.runtime/releases)
 assets pinned by `runtime.version` and `runtime.sha256` and installs them in `data/runtime/`. To update, run

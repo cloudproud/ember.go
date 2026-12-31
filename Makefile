@@ -2,7 +2,7 @@
 RUNTIME_ASSETS := edge_core.wasm ember_sql.wasm libedge_core-linux-amd64.a ember-proto.tar.gz
 include runtime.mk
 
-.PHONY: build package lint test smoke build-all lint-all test-all wasm native refresh gen check-gen generate
+.PHONY: build package lint test test-databases smoke build-all lint-all test-all wasm native refresh gen check-gen generate
 
 # Build exactly what a module consumer gets. Only refresh changes the embedded runtime.
 wasm: runtime
@@ -22,11 +22,19 @@ package: runtime
 	cp "$(RUNTIME_DIR)/libedge_core-linux-amd64.a" data/dist/
 
 lint: wasm
-	test -z "$$(gofmt -l *.go cmd emberpb)"
+	test -z "$$(gofmt -l *.go cmd emberpb dbtest)"
 	CGO_ENABLED=0 go vet ./...
+	cd dbtest && GOTOOLCHAIN=$(DBTEST_GO) CGO_ENABLED=0 go vet ./...
 
-test: wasm
+test: wasm test-databases
 	CGO_ENABLED=0 go test -count=1 ./...
+
+# The database/sql wrapper with real drivers, in a module of its own that can need a newer Go than the SDK. SQLite needs
+# no server; EMBER_TEST_PGSQL and EMBER_TEST_MYSQL name an empty database of the others.
+DBTEST_GO := auto
+
+test-databases: wasm
+	cd dbtest && GOTOOLCHAIN=$(DBTEST_GO) CGO_ENABLED=0 go test -count=1 ./...
 
 smoke: wasm
 	CGO_ENABLED=0 go run ./cmd/smoke
@@ -46,6 +54,7 @@ lint-all: lint native
 
 test-all: test native
 	$(NATIVE) go test -tags ember_native -count=1 ./...
+	cd dbtest && GOTOOLCHAIN=$(DBTEST_GO) $(NATIVE) go test -tags ember_native -count=1 ./...
 
 # Use the protoc-gen-go version in go.mod. Keep temporary packages out of go list ./...
 generate: runtime

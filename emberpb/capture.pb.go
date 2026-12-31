@@ -220,18 +220,18 @@ func (*Capture_Traces) isCapture_Item() {}
 
 func (*Capture_Binding) isCapture_Item() {}
 
-// A request of the sending service used a database connection (a sensor's SIGNAL_DATABASE_CONNECTION, forwarded by
-// the agent). The platform keeps it hashed and joins the database's statements on that connection to the request
-// (ADR 0021, point 8).
+// From `ts` on, a request of the sending service uses a database connection, or none does (a sensor's
+// SIGNAL_DATABASE_CONNECTION, forwarded by the agent). The platform keeps it hashed and joins the database's statements
+// on that connection to the request (ADR 0021, point 8).
 type ConnectionBinding struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The request's key (`Event.request`).
+	// The request's key (`Event.request`). Empty: the service holds the connection open, for no request.
 	Request string `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
 	// The server the connection reached, normalized (docs/contract.md, "Server addresses").
 	Server string `protobuf:"bytes,2,opt,name=server,proto3" json:"server,omitempty"`
 	// The server's id of the connection (`Connection.server_id`), not 0.
 	Connection uint64 `protobuf:"varint,3,opt,name=connection,proto3" json:"connection,omitempty"`
-	// Unix millis when the sensor signaled it.
+	// Unix millis when the sensor signaled it. 0: the producer does not know, never when it read the signal.
 	Ts int64 `protobuf:"varint,4,opt,name=ts,proto3" json:"ts,omitempty"`
 	// Stamped by the agent like `Event.process`.
 	Process       *Process `protobuf:"bytes,5,opt,name=process,proto3" json:"process,omitempty"`
@@ -690,10 +690,13 @@ func (x *RedactedResource) GetAttributes() []*RedactedAttribute {
 }
 
 type HashedBinding struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Server        string                 `protobuf:"bytes,1,opt,name=server,proto3" json:"server,omitempty"`
-	Request       string                 `protobuf:"bytes,2,opt,name=request,proto3" json:"request,omitempty"`
-	Connection    uint64                 `protobuf:"varint,3,opt,name=connection,proto3" json:"connection,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Server string                 `protobuf:"bytes,1,opt,name=server,proto3" json:"server,omitempty"`
+	// Empty like `ConnectionBinding.request`.
+	Request    string `protobuf:"bytes,2,opt,name=request,proto3" json:"request,omitempty"`
+	Connection uint64 `protobuf:"varint,3,opt,name=connection,proto3" json:"connection,omitempty"`
+	// `ConnectionBinding.ts`; 0 when the producer does not know or send it.
+	Ts            int64 `protobuf:"varint,4,opt,name=ts,proto3" json:"ts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -745,6 +748,13 @@ func (x *HashedBinding) GetRequest() string {
 func (x *HashedBinding) GetConnection() uint64 {
 	if x != nil {
 		return x.Connection
+	}
+	return 0
+}
+
+func (x *HashedBinding) GetTs() int64 {
+	if x != nil {
+		return x.Ts
 	}
 	return 0
 }
@@ -813,13 +823,14 @@ const file_ember_v1_capture_proto_rawDesc = "" +
 	"\x10RedactedResource\x12;\n" +
 	"\n" +
 	"attributes\x18\x01 \x03(\v2\x1b.ember.v1.RedactedAttributeR\n" +
-	"attributes\"a\n" +
+	"attributes\"q\n" +
 	"\rHashedBinding\x12\x16\n" +
 	"\x06server\x18\x01 \x01(\tR\x06server\x12\x18\n" +
 	"\arequest\x18\x02 \x01(\tR\arequest\x12\x1e\n" +
 	"\n" +
 	"connection\x18\x03 \x01(\x04R\n" +
-	"connectionB0Z.github.com/cloudproud/ember.go/emberpb;emberpbb\x06proto3"
+	"connection\x12\x0e\n" +
+	"\x02ts\x18\x04 \x01(\x03R\x02tsB0Z.github.com/cloudproud/ember.go/emberpb;emberpbb\x06proto3"
 
 var (
 	file_ember_v1_capture_proto_rawDescOnce sync.Once

@@ -374,7 +374,9 @@ type Section struct {
 	Name  string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Scope *Scope `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
 	// Of the "*" section of a `sequence` profile only.
-	Sequences     *Sequences `protobuf:"bytes,3,opt,name=sequences,proto3" json:"sequences,omitempty"`
+	Sequences *Sequences `protobuf:"bytes,3,opt,name=sequences,proto3" json:"sequences,omitempty"`
+	// Of the "*" section of an `http` profile: who may do what, as far as it shows. Absent when no observation said who did what.
+	Access        *Boundaries `protobuf:"bytes,4,opt,name=access,proto3" json:"access,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -426,6 +428,13 @@ func (x *Section) GetScope() *Scope {
 func (x *Section) GetSequences() *Sequences {
 	if x != nil {
 		return x.Sequences
+	}
+	return nil
+}
+
+func (x *Section) GetAccess() *Boundaries {
+	if x != nil {
+		return x.Access
 	}
 	return nil
 }
@@ -1294,7 +1303,7 @@ var File_ember_v1_profile_proto protoreflect.FileDescriptor
 
 const file_ember_v1_profile_proto_rawDesc = "" +
 	"\n" +
-	"\x16ember/v1/profile.proto\x12\bember.v1\x1a\x15ember/v1/report.proto\x1a\x17ember/v1/sequence.proto\"\xa1\x02\n" +
+	"\x16ember/v1/profile.proto\x12\bember.v1\x1a\x15ember/v1/access.proto\x1a\x15ember/v1/report.proto\x1a\x17ember/v1/sequence.proto\"\xa1\x02\n" +
 	"\bManifest\x12\x16\n" +
 	"\x06schema\x18\x01 \x01(\rR\x06schema\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x12\n" +
@@ -1322,11 +1331,12 @@ const file_ember_v1_profile_proto_rawDesc = "" +
 	"\x10length_tolerance\x18\x05 \x01(\x01R\x0flengthTolerance\x12,\n" +
 	"\x12required_key_ratio\x18\x06 \x01(\x01R\x10requiredKeyRatio\x12!\n" +
 	"\fmax_findings\x18\a \x01(\rR\vmaxFindings\x12,\n" +
-	"\x12observed_max_chars\x18\b \x01(\rR\x10observedMaxChars\"w\n" +
+	"\x12observed_max_chars\x18\b \x01(\rR\x10observedMaxChars\"\xa5\x01\n" +
 	"\aSection\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12%\n" +
 	"\x05scope\x18\x02 \x01(\v2\x0f.ember.v1.ScopeR\x05scope\x121\n" +
-	"\tsequences\x18\x03 \x01(\v2\x13.ember.v1.SequencesR\tsequences\"}\n" +
+	"\tsequences\x18\x03 \x01(\v2\x13.ember.v1.SequencesR\tsequences\x12,\n" +
+	"\x06access\x18\x04 \x01(\v2\x14.ember.v1.BoundariesR\x06access\"}\n" +
 	"\x05Scope\x12\f\n" +
 	"\x01n\x18\x01 \x01(\x04R\x01n\x12,\n" +
 	"\x06fields\x18\x02 \x03(\v2\x14.ember.v1.FieldModelR\x06fields\x128\n" +
@@ -1434,8 +1444,9 @@ var file_ember_v1_profile_proto_goTypes = []any{
 	(*ContainerModel)(nil), // 15: ember.v1.ContainerModel
 	(*ContainerKey)(nil),   // 16: ember.v1.ContainerKey
 	(*Sequences)(nil),      // 17: ember.v1.Sequences
-	(*TypeCount)(nil),      // 18: ember.v1.TypeCount
-	(*ValueCount)(nil),     // 19: ember.v1.ValueCount
+	(*Boundaries)(nil),     // 18: ember.v1.Boundaries
+	(*TypeCount)(nil),      // 19: ember.v1.TypeCount
+	(*ValueCount)(nil),     // 20: ember.v1.ValueCount
 }
 var file_ember_v1_profile_proto_depIdxs = []int32{
 	3,  // 0: ember.v1.Manifest.config:type_name -> ember.v1.DetectConfig
@@ -1443,28 +1454,29 @@ var file_ember_v1_profile_proto_depIdxs = []int32{
 	0,  // 2: ember.v1.SectionRef.codec:type_name -> ember.v1.Codec
 	5,  // 3: ember.v1.Section.scope:type_name -> ember.v1.Scope
 	17, // 4: ember.v1.Section.sequences:type_name -> ember.v1.Sequences
-	6,  // 5: ember.v1.Scope.fields:type_name -> ember.v1.FieldModel
-	15, // 6: ember.v1.Scope.containers:type_name -> ember.v1.ContainerModel
-	18, // 7: ember.v1.FieldModel.types:type_name -> ember.v1.TypeCount
-	7,  // 8: ember.v1.FieldModel.learning:type_name -> ember.v1.Empty
-	7,  // 9: ember.v1.FieldModel.structure:type_name -> ember.v1.Empty
-	8,  // 10: ember.v1.FieldModel.enum_model:type_name -> ember.v1.EnumModel
-	9,  // 11: ember.v1.FieldModel.numeric:type_name -> ember.v1.NumericModel
-	12, // 12: ember.v1.FieldModel.token:type_name -> ember.v1.TokenModel
-	13, // 13: ember.v1.FieldModel.free_text:type_name -> ember.v1.FreeTextModel
-	19, // 14: ember.v1.EnumModel.values:type_name -> ember.v1.ValueCount
-	19, // 15: ember.v1.TokenModel.shapes:type_name -> ember.v1.ValueCount
-	10, // 16: ember.v1.TokenModel.length:type_name -> ember.v1.LengthRange
-	11, // 17: ember.v1.TokenModel.chars:type_name -> ember.v1.CharClasses
-	10, // 18: ember.v1.FreeTextModel.length:type_name -> ember.v1.LengthRange
-	11, // 19: ember.v1.FreeTextModel.chars:type_name -> ember.v1.CharClasses
-	14, // 20: ember.v1.FreeTextModel.ngrams:type_name -> ember.v1.NgramModel
-	16, // 21: ember.v1.ContainerModel.keys:type_name -> ember.v1.ContainerKey
-	22, // [22:22] is the sub-list for method output_type
-	22, // [22:22] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	18, // 5: ember.v1.Section.access:type_name -> ember.v1.Boundaries
+	6,  // 6: ember.v1.Scope.fields:type_name -> ember.v1.FieldModel
+	15, // 7: ember.v1.Scope.containers:type_name -> ember.v1.ContainerModel
+	19, // 8: ember.v1.FieldModel.types:type_name -> ember.v1.TypeCount
+	7,  // 9: ember.v1.FieldModel.learning:type_name -> ember.v1.Empty
+	7,  // 10: ember.v1.FieldModel.structure:type_name -> ember.v1.Empty
+	8,  // 11: ember.v1.FieldModel.enum_model:type_name -> ember.v1.EnumModel
+	9,  // 12: ember.v1.FieldModel.numeric:type_name -> ember.v1.NumericModel
+	12, // 13: ember.v1.FieldModel.token:type_name -> ember.v1.TokenModel
+	13, // 14: ember.v1.FieldModel.free_text:type_name -> ember.v1.FreeTextModel
+	20, // 15: ember.v1.EnumModel.values:type_name -> ember.v1.ValueCount
+	20, // 16: ember.v1.TokenModel.shapes:type_name -> ember.v1.ValueCount
+	10, // 17: ember.v1.TokenModel.length:type_name -> ember.v1.LengthRange
+	11, // 18: ember.v1.TokenModel.chars:type_name -> ember.v1.CharClasses
+	10, // 19: ember.v1.FreeTextModel.length:type_name -> ember.v1.LengthRange
+	11, // 20: ember.v1.FreeTextModel.chars:type_name -> ember.v1.CharClasses
+	14, // 21: ember.v1.FreeTextModel.ngrams:type_name -> ember.v1.NgramModel
+	16, // 22: ember.v1.ContainerModel.keys:type_name -> ember.v1.ContainerKey
+	23, // [23:23] is the sub-list for method output_type
+	23, // [23:23] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_ember_v1_profile_proto_init() }
@@ -1472,6 +1484,7 @@ func file_ember_v1_profile_proto_init() {
 	if File_ember_v1_profile_proto != nil {
 		return
 	}
+	file_ember_v1_access_proto_init()
 	file_ember_v1_report_proto_init()
 	file_ember_v1_sequence_proto_init()
 	file_ember_v1_profile_proto_msgTypes[5].OneofWrappers = []any{
