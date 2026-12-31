@@ -16,6 +16,24 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: shop
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: test
+          MARIADB_DATABASE: shop
+        ports: ['3306:3306']
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-retries 30
+    env:
+      EMBER_TEST_PGSQL: postgres://postgres:test@127.0.0.1:5432/shop?sslmode=disable
+      EMBER_TEST_MYSQL: root:test@tcp(127.0.0.1:3306)/shop
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,6 +49,8 @@ jobs:
           unzip -q protoc.zip -d protoc
           echo "$PWD/protoc/bin" >> "$GITHUB_PATH"
       - run: make check-gen ${{ github.event_name == 'pull_request' && 'lint test' || 'lint-all test-all' }}
+      # From Go 1.27 database/sql reads rows in another way, which has its own wrapper.
+      - run: make test-databases DBTEST_GO=go1.27.4
       - if: github.ref_type == 'tag'
         run: make package
       - if: github.ref_type == 'tag'
