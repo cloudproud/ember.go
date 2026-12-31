@@ -217,6 +217,8 @@ if err != nil {
 ember.RecordStatement(ctx, ember.Statement{Text: update, Args: []any{"paid", id}, Count: tag.RowsAffected()})
 ```
 
+`Columns` and `Rows` hold every column that the statement selects, in its order. Two can have the same name.
+
 **What the SDK reads**: the SQL text, the values you bind, how many rows a statement gave or changed, and the first 12 rows as
 your code reads them. It never fetches a row or runs a query of its own. From Go 1.27 on it can ask the driver twice for a
 column of a row that your code just scanned. At most 64 statements and 64 KiB count per request; of the statements at most 48
@@ -249,11 +251,11 @@ Not observed are:
   itself in triggers and procedures;
 - the records of a statement that starts with `WITH` or that reads from a query in place of a table, and of several statements
   in one text;
-- the records of the other tables that a statement joins. Their columns count as columns of the first table's records;
+- the records of the other tables that a statement joins. Their columns count as columns of the first table's records, under
+  the name of their table: `select p.id, u.id from posts p join users u …` gives `id` and `users_id` of `posts`;
 - the records of queries brought together with `UNION`, `EXCEPT` or `INTERSECT`. Ember only sees that they read, and how many
   rows came back;
-- rows with two columns of the same name (`select a.id, b.id`), and rows that you count with `Next` but do not scan. The
-  statement itself counts;
+- rows that you count with `Next` but do not scan. The statement itself counts;
 - an insert, update or delete without `RETURNING` that you run with `QueryContext`: the driver does not say how many rows it
   changed;
 - through pgx, parameters of a type with its own `Value` method. Ember then only knows that there was one.
