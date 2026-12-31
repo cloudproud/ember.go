@@ -206,16 +206,18 @@ func described(a *emberpb.ObservedAccess) string {
 				if at == 0 {
 					continue
 				}
-				value := touched.Values[at-1]
+				same, of := touched.Same[at-1], touched.Forms[at-1]
 				fmt.Fprintf(&b, " %s", column)
 				if uint32(j) < touched.Given {
 					b.WriteString(":")
 				}
-				for _, same := range value.Same {
-					fmt.Fprintf(&b, "=%s", a.Who[same].Name)
+				for i, trait := range a.Who {
+					if same&(1<<i) != 0 {
+						fmt.Fprintf(&b, "=%s", trait.Name)
+					}
 				}
-				if len(value.Same) == 0 {
-					fmt.Fprintf(&b, ":%s", form(value.Form))
+				if same == 0 {
+					fmt.Fprintf(&b, ":%s", form(of))
 				}
 			}
 			b.WriteString(" ]")

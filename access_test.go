@@ -38,6 +38,7 @@ func TestAccessVectors(t *testing.T) {
 		Vectors []struct {
 			Name     string          `json:"name"`
 			Rules    string          `json:"rules"`
+			Key      string          `json:"identity_key"`
 			Access   json.RawMessage `json:"access"`
 			Observed json.RawMessage `json:"observed"`
 		} `json:"vectors"`
@@ -65,7 +66,7 @@ func TestAccessVectors(t *testing.T) {
 				if err := protojson.Unmarshal(v.Access, ev.Access); err != nil {
 					t.Fatal(err)
 				}
-				settings, err := redaction(v.Rules, nil)
+				settings, err := redaction(v.Rules, IdentityKey(v.Key))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -200,7 +201,7 @@ func TestAccessPerson(t *testing.T) {
 		{"a row", func(ctx context.Context) {
 			SetPerson(ctx, map[string]any{"role": "doctor", "id": int64(7), "boss": nil, "admin": false, "name": "", "price": 1.5,
 				"bio": strings.Repeat("x", 65)})
-		}, "7", []any{"id", int64(7), "admin", false, "role", "doctor"}},
+		}, "7", []any{"id", int64(7), "admin", false, "role", "doctor", "boss", nil, "name", ""}},
 		{"the last", func(ctx context.Context) {
 			SetPerson(ctx, map[string]any{"id": 1})
 			SetPerson(ctx, map[string]any{"ID": []byte("two")})
@@ -271,7 +272,7 @@ func TestAccessStatements(t *testing.T) {
 	for text, kept := range map[string]bool{
 		"select 1": true, " \n(SELECT * from a)": true, "/* a */ -- b\n update a set b = 1": true, "insert into a values (1)": true,
 		"Delete from a": true, "replace into a values (1)": true, "/* /* a */ */ select 1": true, "/**/select 1": true, "/***/select 1": true,
-		"": false, "begin": false, "set names utf8": false, "selected": false, "with a as (select 1) select * from a": false,
+		"": false, "begin": false, "set names utf8": false, "selected": false, "with a as (select 1) select * from a": true, "WITH\nt AS (delete from a) select 1": true, "within": false,
 		"/* select 1": false, "-- select 1": false, "/* /* a */ select 1 */": false, "# a\nselect 1": false, "create table a (b int)": false,
 	} {
 		if got := len(texts(DialectStandard, nil, text)) == 1; got != kept {
@@ -289,6 +290,7 @@ func TestAccessStatements(t *testing.T) {
 		"delete from only sessions": false, "select * from [sessions]": false, "/* from letters */ select * from sessions": false,
 		"select * from user_sessions": true, "select * from sessions_old": true, `select * from "sessions-old"`: true,
 		`select * from "sessions old"`: true, "select * from letters join sessions on 1 = 1": true, "select 1": true, "select x from": true,
+		"with s as (select id from sessions) select id from s": true,
 	} {
 		if got := len(texts(DialectStandard, []string{"sessions", " Cache "}, text)) == 1; got != kept {
 			t.Errorf("%q kept: %t", text, got)
@@ -367,6 +369,14 @@ func TestAccessBounds(t *testing.T) {
 	})
 	if len(a.Statements) != 64 || a.Statements[1].Text != "update a set b = 0" || a.Statements[2].Text != "select 1" {
 		t.Errorf("%d statements, or not in the order they ran", len(a.Statements))
+	}
+	a = filled("WITH is a read", true, func(ctx context.Context) {
+		for i := range 49 {
+			record(ctx, "with a as (select %d) select * from a", i)
+		}
+	})
+	if len(a.Statements) != 48 {
+		t.Errorf("%d statements", len(a.Statements))
 	}
 	a = filled("a write after many reads", true, func(ctx context.Context) {
 		for i := range 60 {

@@ -51,8 +51,8 @@ type Statement struct {
 	// Args are the values sent beside Text, in the order of its placeholders.
 	// One for a :name is a sql.NamedArg.
 	Args []any
-	// Count is how many rows came back, were changed or were deleted. It is at
-	// least len(Rows).
+	// Count is how many rows came back, or were created, changed or deleted. It
+	// is at least len(Rows). A change that counts none did nothing.
 	Count int64
 	// Columns names the columns of Rows. When two have the same name, only the
 	// statement counts, not its rows.
@@ -202,7 +202,8 @@ func (a *access) setPerson(record map[string]any) {
 	for name := range record {
 		names = append(names, name)
 	}
-	// The id first: the producer reads a limited number of columns.
+	// The id first and what is empty last: the producer reads a limited number of
+	// columns.
 	slices.SortFunc(names, func(a, b string) int {
 		if x, y := strings.EqualFold(a, "id"), strings.EqualFold(b, "id"); x != y {
 			if x {
@@ -224,23 +225,29 @@ func (a *access) setPerson(record map[string]any) {
 		}
 	}
 	var columns, cells []byte
-	for _, name := range names {
-		v := plain(record[name])
-		// What is empty or only something says nothing about who this is.
-		switch v := v.(type) {
-		case nil, unknown:
-			continue
-		case string:
-			if v == "" || !isShort(v) {
+	for _, empty := range []bool{false, true} {
+		for _, name := range names {
+			v := plain(record[name])
+			is := v == nil
+			switch v := v.(type) {
+			case unknown: // only something, which says nothing about who this is
 				continue
+			case string:
+				if !isShort(v) {
+					continue
+				}
+				is = v == ""
+			case []byte:
+				if !isShort(v) {
+					continue
+				}
+				is = len(v) == 0
 			}
-		case []byte:
-			if len(v) == 0 || !isShort(v) {
-				continue
+			if is == empty {
+				columns = appendString(columns, rowsColumns, validUTF8(name))
+				cells = appendCell(cells, rowsCells, v)
 			}
 		}
-		columns = appendString(columns, rowsColumns, validUTF8(name))
-		cells = appendCell(cells, rowsCells, v)
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -268,7 +275,9 @@ func (a *access) claim(c claim) {
 // is left out.
 func (a *access) statement(text string, dialect Dialect, args []driver.NamedValue, columns []string, count uint64) *statement {
 	verb, write, ok := recordStatement(text, dialect)
-	if !ok || a.ignores(verb) {
+	// What a WITH names first says little of the rest. It is noted for the names
+	// it gives to hidden columns, which the producer then hides of the person.
+	if !ok || !isWith(verb) && a.ignores(verb) {
 		return nil
 	}
 	a.mu.Lock()
@@ -555,7 +564,8 @@ func plain(v any) any {
 const sqlSpace = " \t\n\r\f\v"
 
 // recordStatement returns text from its verb on, and whether it changes records
-// (write) or reads them. ok is false when it does neither.
+// (write) or reads them, as which one that begins with WITH counts. ok is false
+// when it does neither.
 func recordStatement(text string, dialect Dialect) (verb string, write, ok bool) {
 	for {
 		text = strings.TrimLeft(text, sqlSpace+"(")
@@ -574,13 +584,18 @@ func recordStatement(text string, dialect Dialect) (verb string, write, ok bool)
 		n++
 	}
 	switch word := text[:n]; {
-	case strings.EqualFold(word, "SELECT"):
+	case strings.EqualFold(word, "SELECT"), isWith(text):
 		return text, false, true
 	case strings.EqualFold(word, "INSERT"), strings.EqualFold(word, "UPDATE"), strings.EqualFold(word, "DELETE"),
 		strings.EqualFold(word, "REPLACE"):
 		return text, true, true
 	}
 	return text, false, false
+}
+
+// isWith reports whether text, from its verb on, begins with WITH.
+func isWith(text string) bool {
+	return len(text) >= 4 && strings.EqualFold(text[:4], "WITH") && (len(text) == 4 || !isWord(text[4]))
 }
 
 // commentEnd returns where the comment text starts with ends. Those of the

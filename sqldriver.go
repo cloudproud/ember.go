@@ -284,7 +284,7 @@ func noteRows(ctx context.Context, query string, dialect Dialect, args []driver.
 type rows struct {
 	driver.Rows
 	access *access
-	st     *statement // nil past the first result set: the statement names no other
+	st     *statement // nil past the first result set, as its columns are not those of the next
 	width  int
 	n      int // rows that came back so far
 	row    row

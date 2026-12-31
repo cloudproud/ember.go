@@ -54,6 +54,8 @@ func databases(t testing.TB) []database {
 	for _, d := range out {
 		db := d.open(t, "plain")
 		for _, statement := range []string{
+			"drop table if exists users",
+			"create table users (id integer, " + d.quoted("otpCode") + " varchar(20))", "insert into users values (1, 'privateotp')",
 			"drop table if exists orders", "drop table if exists customers",
 			"create table customers (id integer, role varchar(20), shop_id integer, email varchar(50), api_token varchar(50))",
 			"insert into customers values (7012345, 'member', 31, 'ann@private.example', 'privatetoken1'), (8012345, 'member', 32, 'bob@private.example', 'privatetoken2')",
@@ -139,6 +141,13 @@ func (d database) sql(query string) string {
 		query = strings.Replace(query, "?", fmt.Sprintf("$%d", i), 1)
 	}
 	return query
+}
+
+func (d database) quoted(name string) string {
+	if d.dialect == ember.DialectMySQL {
+		return "`" + name + "`"
+	}
+	return `"` + name + `"`
 }
 
 type order struct {
@@ -512,7 +521,8 @@ func TestBehavesAsTheDriver(t *testing.T) {
 	}
 }
 
-// Only the first of several results is that of the statement.
+// The service gets every result of a text of several statements, which itself
+// says nothing.
 func TestSeveralResults(t *testing.T) {
 	for _, d := range databases(t) {
 		if d.name != "mysql" && d.name != "pq" {
@@ -554,8 +564,83 @@ func TestSeveralResults(t *testing.T) {
 				}
 			})
 			serve(c.Middleware(mux), "GET", "/orders/1", "")
-			if got, want := described(received()[0].Observation.Access), "who id:number\nread orders 2 [ id:number ] [ id:number ]"; got != want {
+			if got, want := described(received()[0].Observation.Access), "who id:number\npartial"; got != want {
 				t.Errorf("got %s\nwant %s", got, want)
+			}
+		})
+	}
+}
+
+// one is what the platform reads of a request in which the person reads query,
+// and who sent it.
+func (d database) one(t *testing.T, wrapping string, person map[string]any, query string, rows int) string {
+	t.Helper()
+	c, received, r := client(t, ember.Config{})
+	db := d.open(t, wrapping)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /orders/{id}", func(_ http.ResponseWriter, r *http.Request) {
+		ember.SetPerson(r.Context(), person)
+		rs, err := db.QueryContext(r.Context(), query)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer rs.Close()
+		columns, err := rs.Columns()
+		if err != nil {
+			t.Error(err)
+		}
+		n := 0
+		for ; rs.Next(); n++ {
+			dest := make([]any, len(columns))
+			for i := range dest {
+				dest[i] = new(any)
+			}
+			if err := rs.Scan(dest...); err != nil {
+				t.Error(err)
+			}
+		}
+		if n != rows {
+			t.Errorf("%d rows, want %d", n, rows)
+		}
+	})
+	serve(c.Middleware(mux), "GET", "/orders/1", "")
+	got := described(received()[0].Observation.Access)
+	r.holdsNone(t, "privateotp", "privatedraft", "privatecode")
+	return got
+}
+
+// Of rows with two columns of one name nothing says which is whose, so only the
+// statement counts.
+func TestTwoColumnsOfOneName(t *testing.T) {
+	for _, d := range databases(t) {
+		for _, wrapping := range wrappings {
+			t.Run(d.name+"/"+wrapping, func(t *testing.T) {
+				for _, columns := range []string{"o.id, c.id", "o.id, o.state, c.id as " + d.quoted("ID")} {
+					got := d.one(t, wrapping, map[string]any{"id": 7012345},
+						"select "+columns+" from orders o join customers c on c.id = o.customer_id", 2)
+					if want := "who id:number\nread orders 2\npartial"; got != want {
+						t.Errorf("%s: got %s\nwant %s", columns, got, want)
+					}
+				}
+			})
+		}
+	}
+}
+
+// A statement that begins with WITH tells of no record, but the name it gives a
+// secret column is not told of the person either.
+func TestWithHidesWhatItNames(t *testing.T) {
+	person := map[string]any{"id": 7012345, "role": "member", "code": "privatecode"}
+	for _, d := range databases(t) {
+		t.Run(d.name, func(t *testing.T) {
+			got := d.one(t, "connector", person, "with u as (select id, "+d.quoted("otpCode")+" as code from users) select id, code from u", 1)
+			if want := "who id:number role:word"; got != want {
+				t.Errorf("got %s\nwant %s", got, want)
+			}
+			got = d.one(t, "connector", person, "with u as (select id from users) select id from u", 1)
+			if want := "who id:number code:word role:word"; got != want {
+				t.Errorf("without the secret column: got %s\nwant %s", got, want)
 			}
 		})
 	}
@@ -595,7 +680,7 @@ func TestRecordStatementOfPgx(t *testing.T) {
 		})
 		serve(c.Middleware(mux), "PUT", "/orders/61234567", "")
 		want := "who id:number\nread orders 1 [ customer_id:number state:word ref:key id:number ]\n" +
-			"changed orders 1 [ state::word customer_id:number state:word ref:key id:number ]"
+			"changed orders 1 [ state::word id:number customer_id:number state:word ref:key ]"
 		if got := described(received()[0].Observation.Access); got != want {
 			t.Errorf("got %s\nwant %s", got, want)
 		}
