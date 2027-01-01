@@ -315,7 +315,7 @@ func TestAccessStatementFields(t *testing.T) {
 		signedIn(ctx)
 		row := []any{[]byte("draft"), 3}
 		RecordStatement(ctx, Statement{Text: "select state, id from a where id = ? and b = :b", Args: []any{1, sql.Named("b", "x")},
-			Columns: []string{"state", "id"}, Rows: [][]any{row, {"signed", 4}, {"short"}}})
+			Columns: []string{"state", "id"}, Rows: [][]any{row, {"signed", 4}}})
 		copy(row[0].([]byte), "xxxxx")
 		row[1] = 9
 		RecordStatement(ctx, Statement{Text: "update a set b = 1", Count: 5})
@@ -326,7 +326,7 @@ func TestAccessStatementFields(t *testing.T) {
 		Claim(ctx, "", true, "")
 	})
 	sts := ev.Access.Statements
-	if len(sts) != 3 || sts[0].Count != 3 || !reflect.DeepEqual(cellValues(sts[0].Rows.Cells), []any{"draft", int64(3), "signed", int64(4)}) ||
+	if len(sts) != 3 || sts[0].Count != 2 || !reflect.DeepEqual(cellValues(sts[0].Rows.Cells), []any{"draft", int64(3), "signed", int64(4)}) ||
 		!reflect.DeepEqual(sts[0].Rows.Columns, []string{"state", "id"}) || !reflect.DeepEqual(sts[0].Names, []string{"", "b"}) ||
 		!reflect.DeepEqual(cellValues(sts[0].Bound), []any{int64(1), "x"}) {
 		t.Errorf("statements %v", sts)
@@ -341,6 +341,56 @@ func TestAccessStatementFields(t *testing.T) {
 	claims := ev.Access.Claims
 	if len(claims) != 2 || claims[0].Name != "read-a" || !claims[0].Allowed || claims[0].Kind != "a" || claims[1].Allowed || claims[1].Kind != "" {
 		t.Errorf("claims %v", claims)
+	}
+}
+
+func TestAccessBindingOrder(t *testing.T) {
+	ev := took(t, Config{}, func(ctx context.Context) {
+		signedIn(ctx)
+		RecordStatement(ctx, Statement{
+			Text: "select id from memberships where role = :role and user_id = ? and active = :active",
+			Args: []any{sql.Named("role", "manager"), 7, sql.Named("active", true)},
+		})
+	})
+	reg, err := proto.Marshal(testRegistration(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, err := proto.Marshal(&emberpb.CaptureBatch{Items: []*emberpb.Capture{{Item: &emberpb.Capture_Event{Event: ev}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	eachRuntime(t, func(t *testing.T, runtime Runtime) {
+		factory, err := runtime.factory()
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := factory(reg)
+		defer p.close()
+		var out bytes.Buffer
+		if err := p.seal(item, &out); err != nil {
+			t.Fatal(err)
+		}
+		var batch emberpb.SealedBatch
+		if err := proto.Unmarshal(out.Bytes(), &batch); err != nil {
+			t.Fatal(err)
+		}
+		got := batch.Events[0].Observation.Access.Touched[0].Missing
+		if len(got) != 1 || got[0].By != "user_id" || len(got[0].With) != 2 ||
+			got[0].With[0].Column != "active" || got[0].With[1].Column != "role" {
+			t.Errorf("missing membership lookup: %v", got)
+		}
+	})
+}
+
+func TestAccessIncompleteReturnedRow(t *testing.T) {
+	ev := took(t, Config{}, func(ctx context.Context) {
+		signedIn(ctx)
+		RecordStatement(ctx, Statement{Text: "insert into orders (team_id) values (1), (2) returning id",
+			Columns: []string{"id"}, Rows: [][]any{{}, {42}}})
+	})
+	if st := ev.Access.Statements[0]; st.Count != 2 || st.Rows != nil || !ev.Access.Partial {
+		t.Error("the second order's id must not be attributed to the first")
 	}
 }
 
@@ -396,7 +446,7 @@ func TestAccessBounds(t *testing.T) {
 	if len(a.Statements) != 64 {
 		t.Errorf("%d statements", len(a.Statements))
 	}
-	a = filled("many rows", false, func(ctx context.Context) {
+	a = filled("many rows", true, func(ctx context.Context) {
 		RecordStatement(ctx, Statement{Text: "select b from a", Columns: []string{"b"}, Rows: make([][]any, 20)})
 		rows := [][]any{}
 		for i := range 20 {

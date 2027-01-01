@@ -114,10 +114,15 @@ func RecordStatement(ctx context.Context, s Statement) {
 	}
 	var cells []byte
 	for _, row := range s.Rows[:min(len(s.Rows), maxRows)] {
-		if len(row) == len(s.Columns) {
-			cells = appendCells(cells[:0], row)
-			a.add(st, 0, cells)
+		if len(row) != len(s.Columns) {
+			// A later RETURNING id must not slide into this row's position.
+			a.mu.Lock()
+			a.partial = true
+			a.mu.Unlock()
+			break
 		}
+		cells = appendCells(cells[:0], row)
+		a.add(st, 0, cells)
 	}
 }
 
@@ -292,11 +297,23 @@ func (a *access) statement(text string, dialect Dialect, args []driver.NamedValu
 	if len(args) > maxArgs {
 		args, a.partial = args[:maxArgs], true
 	}
+	// The producer counts only '?' to index positional bindings. Put them first, in order, even when a
+	// :name came before one. Keep the driver's arguments untouched.
 	named := slices.ContainsFunc(args, func(arg driver.NamedValue) bool { return arg.Name != "" })
 	for _, arg := range args {
-		st.bound = appendCell(st.bound, statementBound, arg.Value)
-		if named { // a name's place is its value's
-			st.names = appendString(st.names, statementNames, validUTF8(arg.Name))
+		if arg.Name == "" {
+			st.bound = appendCell(st.bound, statementBound, arg.Value)
+			if named {
+				st.names = appendString(st.names, statementNames, "")
+			}
+		}
+	}
+	if named {
+		for _, arg := range args {
+			if arg.Name != "" {
+				st.bound = appendCell(st.bound, statementBound, arg.Value)
+				st.names = appendString(st.names, statementNames, validUTF8(arg.Name))
+			}
 		}
 	}
 	st.columns = make([]byte, 0, 16*len(columns))

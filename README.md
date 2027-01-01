@@ -10,7 +10,7 @@ record that isn't theirs.
 From your service's module with Go 1.25 or newer:
 
 ```sh
-go get github.com/cloudproud/ember.go@v0.10.0
+go get github.com/cloudproud/ember.go@v0.10.1
 ```
 
 The SDK embeds the sealing module and runs it with [wazero](https://wazero.io/). No cgo, C compiler, Rust
@@ -221,6 +221,8 @@ if err != nil {
 ember.RecordStatement(ctx, ember.Statement{Text: update, Args: []any{"paid", id}, Count: tag.RowsAffected()})
 ```
 
+Give `Args` in placeholder order, with `sql.Named("role", role)` for `:role`, even when the query also uses `?`.
+
 `Columns` and `Rows` hold every column that the statement selects, in its order. Two can have the same name. Also tell Ember of a
 statement that found nothing, without `Rows`: that somebody has no role says something too.
 
@@ -355,11 +357,11 @@ the embedded WebAssembly SQL parser on the first SQL export, including when you 
 On Linux x86-64 with glibc and a C compiler, download the archive for the installed SDK version:
 
 ```sh
-mkdir -p .ember/v0.10.0
-curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.10.0/libedge_core-linux-amd64.a \
-  -o .ember/v0.10.0/libedge_core.a
+mkdir -p .ember/v0.10.1
+curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.10.1/libedge_core-linux-amd64.a \
+  -o .ember/v0.10.1/libedge_core.a
 export CGO_ENABLED=1
-export CGO_LDFLAGS="-L$PWD/.ember/v0.10.0 ${CGO_LDFLAGS:-}"
+export CGO_LDFLAGS="-L$PWD/.ember/v0.10.1 ${CGO_LDFLAGS:-}"
 go build -tags ember_native ./...
 ```
 
