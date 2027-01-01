@@ -10,13 +10,17 @@ record that isn't theirs.
 From your service's module with Go 1.25 or newer:
 
 ```sh
-go get github.com/cloudproud/ember.go@v0.9.0
+go get github.com/cloudproud/ember.go@v0.10.0
 ```
 
 The SDK embeds the sealing module and runs it with [wazero](https://wazero.io/). No cgo, C compiler, Rust
 toolchain or separate downloads are required. You can build with `CGO_ENABLED=0 go build ./...`.
 
 Upgrading from v0.1.0? Remove the SDK's `CGO_LDFLAGS` and archive download unless you opt into native sealing.
+
+Upgrading from v0.9.0? No code changes are needed. Ember now also knows a role, a company or a relative that is in a table of its
+own. For that [more leaves the host](#who-may-do-what), never a value. Upgrade after the platform: it needs one with runtime v0.11.0
+or later, and an older one refuses what this version sends.
 
 Upgrading from v0.8.0? The SDK can now observe [who may do what](#who-may-do-what). It needs two things from you: a wrapped
 database driver and a call to `ember.SetPerson`. Without them it sends nothing new. To rule it out, set `EMBER_ACCESS=0` or
@@ -217,7 +221,11 @@ if err != nil {
 ember.RecordStatement(ctx, ember.Statement{Text: update, Args: []any{"paid", id}, Count: tag.RowsAffected()})
 ```
 
-`Columns` and `Rows` hold every column that the statement selects, in its order. Two can have the same name.
+`Columns` and `Rows` hold every column that the statement selects, in its order. Two can have the same name. Also tell Ember of a
+statement that found nothing, without `Rows`: that somebody has no role says something too.
+
+A role, a company or a relative that is in a table of its own needs no setup. What your code looks up there by the person's `id`,
+Ember learns as something of that person, and it counts in their later requests too.
 
 **What the SDK reads**: the SQL text, the values you bind, how many rows a statement gave or changed, and the first 12 rows as
 your code reads them. It never fetches a row or runs a query of its own. From Go 1.27 on it can ask the driver twice for a
@@ -229,14 +237,20 @@ worker reads them and throws them away; the sealed event does not have them eith
 at most 64 bytes get that far. Of anything else, such as an amount, a time or a long text, the SDK notes only that it is there.
 A value that you write in the SQL itself is part of the text and stays on the host too.
 
-**What leaves the host**: names of tables and columns, how many records, the form of a value (such as a number, a word or a
-UUID), which columns match which columns of the person, and keyed hashes of record IDs, of single words such as `draft`, of the
-numbers -9 to 9 and of the person's own words, numbers and keys. The person's `id` leaves as the principal: as a keyed hash, and inside the sealed evidence.
+**What leaves the host**: names of tables and columns, how many records, what a lookup by the person's `id` asked for that found
+nothing, the form of a value (such as a number, a word or a UUID), which columns match which columns of the person, and keyed hashes:
+
+- the same for everybody: of record IDs, of single words such as `draft`, of the numbers -9 to 9 and of the person's own words,
+  numbers and keys;
+- of every number above 0 and every key together with the person's `id`. By it Ember sees that this person meets the same thing again,
+  such as the company they work for. For another person that thing has another hash.
+
+The person's `id` leaves as the principal: as a keyed hash, and inside the sealed evidence. You decide what is left out:
 
 - **Leave out a column** with a [redaction rule](#redact-values): `access.patients.diagnosis`, or `access.who.email` for a
-  column of the person. Of a record Ember then only sees whether there is a value, of the person nothing. Columns with a
-  secret name are left out without a rule. When a statement names such a column, this also holds for the name that the
-  statement gives it, such as `diagnosis AS d`.
+  column of the person. Of a record Ember then only sees whether there is a value, of the person nothing, and of a lookup only that
+  it asked for one. Columns with a secret name are left out without a rule. When a statement names such a column, this also holds
+  for the name that the statement gives it, such as `diagnosis AS d`.
 - **Leave out tables** your framework keeps for itself with `FrameworkTables: []string{"sessions", "cache"}` or
   `EMBER_FRAMEWORK_TABLES=sessions,cache`. This replaces the default, `session` and `sessions`. Names must match exactly.
 - **Switch it off** with `Access: ember.AccessOff` or `EMBER_ACCESS=0`. Then nothing of this is collected, and an `id` that you
@@ -341,11 +355,11 @@ the embedded WebAssembly SQL parser on the first SQL export, including when you 
 On Linux x86-64 with glibc and a C compiler, download the archive for the installed SDK version:
 
 ```sh
-mkdir -p .ember/v0.9.0
-curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.9.0/libedge_core-linux-amd64.a \
-  -o .ember/v0.9.0/libedge_core.a
+mkdir -p .ember/v0.10.0
+curl -fsSL https://github.com/cloudproud/ember.go/releases/download/v0.10.0/libedge_core-linux-amd64.a \
+  -o .ember/v0.10.0/libedge_core.a
 export CGO_ENABLED=1
-export CGO_LDFLAGS="-L$PWD/.ember/v0.9.0 ${CGO_LDFLAGS:-}"
+export CGO_LDFLAGS="-L$PWD/.ember/v0.10.0 ${CGO_LDFLAGS:-}"
 go build -tags ember_native ./...
 ```
 

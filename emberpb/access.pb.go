@@ -86,7 +86,7 @@ const (
 	Form_FORM_FALSE Form = 2
 	Form_FORM_TRUE  Form = 3
 	// 1-32 bytes: a letter, then letters, digits, `_`, `-`, `.` and `:`, all letters small or all capital. Letters are a-z and those of
-	// Latin-1 with an accent. A state is mostly one.
+	// Latin-1 with an accent. A state is mostly one. Or 3-64 bytes that name a class: names of a-z, A-Z, digits and `_` with `\` between.
 	Form_FORM_WORD Form = 4
 	// A whole number of at most 18 digits, also when the database gave it as text, but not one with a zero in front.
 	Form_FORM_NUMBER Form = 5
@@ -599,9 +599,11 @@ type ObservedAccess struct {
 	// a key, and as far as there is room those that hold nothing.
 	Who []*ObservedTrait `protobuf:"bytes,1,rep,name=who,proto3" json:"who,omitempty"`
 	// By what was done and the kind of record, each pair once, at most 32.
-	Touched       []*Touched `protobuf:"bytes,2,rep,name=touched,proto3" json:"touched,omitempty"`
-	Claims        []*Claim   `protobuf:"bytes,3,rep,name=claims,proto3" json:"claims,omitempty"`
-	Partial       bool       `protobuf:"varint,4,opt,name=partial,proto3" json:"partial,omitempty"`
+	Touched []*Touched `protobuf:"bytes,2,rep,name=touched,proto3" json:"touched,omitempty"`
+	Claims  []*Claim   `protobuf:"bytes,3,rep,name=claims,proto3" json:"claims,omitempty"`
+	Partial bool       `protobuf:"varint,4,opt,name=partial,proto3" json:"partial,omitempty"`
+	// What records of other tables say of the person, in this request or an earlier one. Only the platform adds it, and refuses it of a producer.
+	Known         []*Known `protobuf:"bytes,5,rep,name=known,proto3" json:"known,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -664,6 +666,212 @@ func (x *ObservedAccess) GetPartial() bool {
 	return false
 }
 
+func (x *ObservedAccess) GetKnown() []*Known {
+	if x != nil {
+		return x.Known
+	}
+	return nil
+}
+
+// What records that name somebody by their `id` say of them (`Relation`), going by what was known when an event was compared.
+type Known struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The kind of these records, `.` and their column; of `id` the value is which records they are.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Of a `sort`, else UNSPECIFIED. EMPTY: there were none. Several values are one WORD.
+	Form Form `protobuf:"varint,2,opt,name=form,proto3,enum=ember.v1.Form" json:"form,omitempty"`
+	// As in `Touched`, and of several the first 8 bytes of a digest of all of them.
+	Hash uint64 `protobuf:"fixed64,3,opt,name=hash,proto3" json:"hash,omitempty"`
+	// Of `things`: those of them that the request met, as in `Touched.met`.
+	Met []uint32 `protobuf:"fixed32,4,rep,packed,name=met,proto3" json:"met,omitempty"`
+	// It is not known which things are theirs.
+	Unknown bool `protobuf:"varint,5,opt,name=unknown,proto3" json:"unknown,omitempty"`
+	// Nobody ever looked for such records of this person, although it would be remembered.
+	Unseen        bool `protobuf:"varint,6,opt,name=unseen,proto3" json:"unseen,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Known) Reset() {
+	*x = Known{}
+	mi := &file_ember_v1_access_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Known) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Known) ProtoMessage() {}
+
+func (x *Known) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_access_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Known.ProtoReflect.Descriptor instead.
+func (*Known) Descriptor() ([]byte, []int) {
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *Known) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Known) GetForm() Form {
+	if x != nil {
+		return x.Form
+	}
+	return Form_FORM_UNSPECIFIED
+}
+
+func (x *Known) GetHash() uint64 {
+	if x != nil {
+		return x.Hash
+	}
+	return 0
+}
+
+func (x *Known) GetMet() []uint32 {
+	if x != nil {
+		return x.Met
+	}
+	return nil
+}
+
+func (x *Known) GetUnknown() bool {
+	if x != nil {
+		return x.Unknown
+	}
+	return false
+}
+
+func (x *Known) GetUnseen() bool {
+	if x != nil {
+		return x.Unseen
+	}
+	return false
+}
+
+// What was known of whoever asked when events of a request were compared for the first time. Several of these written behind each other are one.
+type KnownThen struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Events        []*KnownThen_Event     `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KnownThen) Reset() {
+	*x = KnownThen{}
+	mi := &file_ember_v1_access_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KnownThen) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KnownThen) ProtoMessage() {}
+
+func (x *KnownThen) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_access_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KnownThen.ProtoReflect.Descriptor instead.
+func (*KnownThen) Descriptor() ([]byte, []int) {
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *KnownThen) GetEvents() []*KnownThen_Event {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
+// All that is remembered of somebody between requests. Every day is since 1970-01-01, and 0 when it never was.
+type Remembered struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kept  []*Remembered_Kept     `protobuf:"bytes,1,rep,name=kept,proto3" json:"kept,omitempty"`
+	// The last day that something of it changed: each day they come by, where which things are theirs is remembered, and then also since when they
+	// did so without a gap longer than that is.
+	Last          uint32 `protobuf:"varint,2,opt,name=last,proto3" json:"last,omitempty"`
+	First         uint32 `protobuf:"varint,3,opt,name=first,proto3" json:"first,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Remembered) Reset() {
+	*x = Remembered{}
+	mi := &file_ember_v1_access_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Remembered) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Remembered) ProtoMessage() {}
+
+func (x *Remembered) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_access_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Remembered.ProtoReflect.Descriptor instead.
+func (*Remembered) Descriptor() ([]byte, []int) {
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *Remembered) GetKept() []*Remembered_Kept {
+	if x != nil {
+		return x.Kept
+	}
+	return nil
+}
+
+func (x *Remembered) GetLast() uint32 {
+	if x != nil {
+		return x.Last
+	}
+	return 0
+}
+
+func (x *Remembered) GetFirst() uint32 {
+	if x != nil {
+		return x.First
+	}
+	return 0
+}
+
 type ObservedTrait struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -676,7 +884,7 @@ type ObservedTrait struct {
 
 func (x *ObservedTrait) Reset() {
 	*x = ObservedTrait{}
-	mi := &file_ember_v1_access_proto_msgTypes[6]
+	mi := &file_ember_v1_access_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -688,7 +896,7 @@ func (x *ObservedTrait) String() string {
 func (*ObservedTrait) ProtoMessage() {}
 
 func (x *ObservedTrait) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_access_proto_msgTypes[6]
+	mi := &file_ember_v1_access_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -701,7 +909,7 @@ func (x *ObservedTrait) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservedTrait.ProtoReflect.Descriptor instead.
 func (*ObservedTrait) Descriptor() ([]byte, []int) {
-	return file_ember_v1_access_proto_rawDescGZIP(), []int{6}
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ObservedTrait) GetName() string {
@@ -750,14 +958,21 @@ type Touched struct {
 	// known of it. 0 for one that was created without an `id`.
 	Records []uint64 `protobuf:"fixed64,10,rep,packed,name=records,proto3" json:"records,omitempty"`
 	// Whether a statement was about this record alone.
-	Alone         []bool `protobuf:"varint,11,rep,packed,name=alone,proto3" json:"alone,omitempty"`
+	Alone []bool `protobuf:"varint,11,rep,packed,name=alone,proto3" json:"alone,omitempty"`
+	// Of a number above 0 and of a key, beside `forms`: first 4 bytes of the person's `id`, a zero byte and the value, keyed under `#access.met`:
+	// the same thing for the same person, and nothing for two people. Of any other form 0.
+	Met []uint32 `protobuf:"fixed32,12,rep,packed,name=met,proto3" json:"met,omitempty"`
+	// Of READ, beside `records`: whether a statement looked for the record by the person's `id` and it was there, and what one looked for so and
+	// did not find.
+	Asked         []bool     `protobuf:"varint,13,rep,packed,name=asked,proto3" json:"asked,omitempty"`
+	Missing       []*Missing `protobuf:"bytes,14,rep,name=missing,proto3" json:"missing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Touched) Reset() {
 	*x = Touched{}
-	mi := &file_ember_v1_access_proto_msgTypes[7]
+	mi := &file_ember_v1_access_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -769,7 +984,7 @@ func (x *Touched) String() string {
 func (*Touched) ProtoMessage() {}
 
 func (x *Touched) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_access_proto_msgTypes[7]
+	mi := &file_ember_v1_access_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -782,7 +997,7 @@ func (x *Touched) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Touched.ProtoReflect.Descriptor instead.
 func (*Touched) Descriptor() ([]byte, []int) {
-	return file_ember_v1_access_proto_rawDescGZIP(), []int{7}
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Touched) GetDid() Did {
@@ -862,13 +1077,167 @@ func (x *Touched) GetAlone() []bool {
 	return nil
 }
 
+func (x *Touched) GetMet() []uint32 {
+	if x != nil {
+		return x.Met
+	}
+	return nil
+}
+
+func (x *Touched) GetAsked() []bool {
+	if x != nil {
+		return x.Asked
+	}
+	return nil
+}
+
+func (x *Touched) GetMissing() []*Missing {
+	if x != nil {
+		return x.Missing
+	}
+	return nil
+}
+
+type Missing struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The column that it compared with the person's `id`.
+	By string `protobuf:"bytes,1,opt,name=by,proto3" json:"by,omitempty"`
+	// What else it asked for, but for what the person has too: there may be records that hold something else. At most 48 columns with one value each.
+	With []*Asked `protobuf:"bytes,2,rep,name=with,proto3" json:"with,omitempty"`
+	// Columns that have to hold a time that is still to come, or not longer ago than another, and those that have to hold something, as when they
+	// name a record of another table. Together at most 48.
+	Since         []string `protobuf:"bytes,3,rep,name=since,proto3" json:"since,omitempty"`
+	Filled        []string `protobuf:"bytes,4,rep,name=filled,proto3" json:"filled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Missing) Reset() {
+	*x = Missing{}
+	mi := &file_ember_v1_access_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Missing) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Missing) ProtoMessage() {}
+
+func (x *Missing) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_access_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Missing.ProtoReflect.Descriptor instead.
+func (*Missing) Descriptor() ([]byte, []int) {
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *Missing) GetBy() string {
+	if x != nil {
+		return x.By
+	}
+	return ""
+}
+
+func (x *Missing) GetWith() []*Asked {
+	if x != nil {
+		return x.With
+	}
+	return nil
+}
+
+func (x *Missing) GetSince() []string {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+func (x *Missing) GetFilled() []string {
+	if x != nil {
+		return x.Filled
+	}
+	return nil
+}
+
+type Asked struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Column string                 `protobuf:"bytes,1,opt,name=column,proto3" json:"column,omitempty"`
+	// As in `Touched`: EMPTY, FALSE, TRUE, or a WORD or NUMBER with its hash.
+	Form          Form   `protobuf:"varint,2,opt,name=form,proto3,enum=ember.v1.Form" json:"form,omitempty"`
+	Hash          uint64 `protobuf:"fixed64,3,opt,name=hash,proto3" json:"hash,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Asked) Reset() {
+	*x = Asked{}
+	mi := &file_ember_v1_access_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Asked) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Asked) ProtoMessage() {}
+
+func (x *Asked) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_access_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Asked.ProtoReflect.Descriptor instead.
+func (*Asked) Descriptor() ([]byte, []int) {
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *Asked) GetColumn() string {
+	if x != nil {
+		return x.Column
+	}
+	return ""
+}
+
+func (x *Asked) GetForm() Form {
+	if x != nil {
+		return x.Form
+	}
+	return Form_FORM_UNSPECIFIED
+}
+
+func (x *Asked) GetHash() uint64 {
+	if x != nil {
+		return x.Hash
+	}
+	return 0
+}
+
 // The learning statistics of one time bucket (`Stats.access`): who did what with which records, as tallies. Everybody is a
 // pseudonym, and only while so few did a thing that it is not usual.
 type Deeds struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Requests of anybody the service named.
 	Requests uint64 `protobuf:"varint,1,opt,name=requests,proto3" json:"requests,omitempty"`
-	// Names of columns of people; at most 32. What follows refers to them by place.
+	// Names of columns of people, and of what other tables say of them; at most 64. What follows refers to them by place.
 	Traits []string `protobuf:"bytes,2,rep,name=traits,proto3" json:"traits,omitempty"`
 	// How many requests came from people with this value, of traits with at most 12 values. One without a form says that its trait
 	// has more, or that there was too much to count of those who have it: it tells no sorts of people apart.
@@ -878,14 +1247,20 @@ type Deeds struct {
 	People []*Person `protobuf:"bytes,4,rep,name=people,proto3" json:"people,omitempty"`
 	Deeds  []*Deed   `protobuf:"bytes,5,rep,name=deeds,proto3" json:"deeds,omitempty"`
 	// Who crossed which boundary, and was reported for it.
-	Crossings     []*Crossing `protobuf:"bytes,6,rep,name=crossings,proto3" json:"crossings,omitempty"`
+	Crossings []*Crossing `protobuf:"bytes,6,rep,name=crossings,proto3" json:"crossings,omitempty"`
+	// What records that name people by their `id` say of them, before any of it is known to tell sorts of people apart; at most 1024.
+	Said []*Said `protobuf:"bytes,7,rep,name=said,proto3" json:"said,omitempty"`
+	// At most 512.
+	Ties []*Tie `protobuf:"bytes,8,rep,name=ties,proto3" json:"ties,omitempty"`
+	// At most 256.
+	Nobody        []*Nobody `protobuf:"bytes,9,rep,name=nobody,proto3" json:"nobody,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Deeds) Reset() {
 	*x = Deeds{}
-	mi := &file_ember_v1_access_proto_msgTypes[8]
+	mi := &file_ember_v1_access_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -897,7 +1272,7 @@ func (x *Deeds) String() string {
 func (*Deeds) ProtoMessage() {}
 
 func (x *Deeds) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_access_proto_msgTypes[8]
+	mi := &file_ember_v1_access_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -910,7 +1285,7 @@ func (x *Deeds) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Deeds.ProtoReflect.Descriptor instead.
 func (*Deeds) Descriptor() ([]byte, []int) {
-	return file_ember_v1_access_proto_rawDescGZIP(), []int{8}
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Deeds) GetRequests() uint64 {
@@ -955,6 +1330,470 @@ func (x *Deeds) GetCrossings() []*Crossing {
 	return nil
 }
 
+func (x *Deeds) GetSaid() []*Said {
+	if x != nil {
+		return x.Said
+	}
+	return nil
+}
+
+func (x *Deeds) GetTies() []*Tie {
+	if x != nil {
+		return x.Ties
+	}
+	return nil
+}
+
+func (x *Deeds) GetNobody() []*Nobody {
+	if x != nil {
+		return x.Nobody
+	}
+	return nil
+}
+
+// Which records of other tables say who somebody is: those of `kind` whose column `by` holds the person's `id` say it in `column`.
+type Relation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	By    string                 `protobuf:"bytes,2,opt,name=by,proto3" json:"by,omitempty"`
+	// `id`: it is which records they are.
+	Column string `protobuf:"bytes,3,opt,name=column,proto3" json:"column,omitempty"`
+	// It tells what sort of person somebody is, and which things are theirs.
+	Sort   bool `protobuf:"varint,4,opt,name=sort,proto3" json:"sort,omitempty"`
+	Things bool `protobuf:"varint,5,opt,name=things,proto3" json:"things,omitempty"`
+	// Since when it is remembered of whoever comes by, in Unix seconds; 0 while no statistics have it.
+	Since int64 `protobuf:"varint,6,opt,name=since,proto3" json:"since,omitempty"`
+	// Those of `kind` are the ones that the records of this one name in its column: `by` is `id` then.
+	Through *Relation `protobuf:"bytes,7,opt,name=through,proto3" json:"through,omitempty"`
+	// Columns that hold the same in all records that name people so, and that (SOMETHING: only that they do), and those that are never empty. A
+	// lookup that asks (`Missing`) for nothing else and finds none finds that there are none.
+	Fixed         []*Asked `protobuf:"bytes,8,rep,name=fixed,proto3" json:"fixed,omitempty"`
+	Full          []string `protobuf:"bytes,9,rep,name=full,proto3" json:"full,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Relation) Reset() {
+	*x = Relation{}
+	mi := &file_ember_v1_access_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Relation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Relation) ProtoMessage() {}
+
+func (x *Relation) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_access_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Relation.ProtoReflect.Descriptor instead.
+func (*Relation) Descriptor() ([]byte, []int) {
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *Relation) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *Relation) GetBy() string {
+	if x != nil {
+		return x.By
+	}
+	return ""
+}
+
+func (x *Relation) GetColumn() string {
+	if x != nil {
+		return x.Column
+	}
+	return ""
+}
+
+func (x *Relation) GetSort() bool {
+	if x != nil {
+		return x.Sort
+	}
+	return false
+}
+
+func (x *Relation) GetThings() bool {
+	if x != nil {
+		return x.Things
+	}
+	return false
+}
+
+func (x *Relation) GetSince() int64 {
+	if x != nil {
+		return x.Since
+	}
+	return 0
+}
+
+func (x *Relation) GetThrough() *Relation {
+	if x != nil {
+		return x.Through
+	}
+	return nil
+}
+
+func (x *Relation) GetFixed() []*Asked {
+	if x != nil {
+		return x.Fixed
+	}
+	return nil
+}
+
+func (x *Relation) GetFull() []string {
+	if x != nil {
+		return x.Full
+	}
+	return nil
+}
+
+// How often the things that records of other tables tie to somebody are those that a column of a kind of record names, where nothing of the
+// person's own is.
+type Tie struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Of     *Relation              `protobuf:"bytes,1,opt,name=of,proto3" json:"of,omitempty"`
+	Kind   string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Column string                 `protobuf:"bytes,3,opt,name=column,proto3" json:"column,omitempty"`
+	// Requests in which all were and those in which one was not, and how many people each are of, as in `TraitValue`.
+	Tied          uint64   `protobuf:"varint,4,opt,name=tied,proto3" json:"tied,omitempty"`
+	Different     uint32   `protobuf:"varint,5,opt,name=different,proto3" json:"different,omitempty"`
+	People        []uint64 `protobuf:"fixed64,6,rep,packed,name=people,proto3" json:"people,omitempty"`
+	Not           uint64   `protobuf:"varint,7,opt,name=not,proto3" json:"not,omitempty"`
+	NotDifferent  uint32   `protobuf:"varint,8,opt,name=not_different,json=notDifferent,proto3" json:"not_different,omitempty"`
+	NotPeople     []uint64 `protobuf:"fixed64,9,rep,packed,name=not_people,json=notPeople,proto3" json:"not_people,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Tie) Reset() {
+	*x = Tie{}
+	mi := &file_ember_v1_access_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Tie) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Tie) ProtoMessage() {}
+
+func (x *Tie) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_access_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Tie.ProtoReflect.Descriptor instead.
+func (*Tie) Descriptor() ([]byte, []int) {
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *Tie) GetOf() *Relation {
+	if x != nil {
+		return x.Of
+	}
+	return nil
+}
+
+func (x *Tie) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *Tie) GetColumn() string {
+	if x != nil {
+		return x.Column
+	}
+	return ""
+}
+
+func (x *Tie) GetTied() uint64 {
+	if x != nil {
+		return x.Tied
+	}
+	return 0
+}
+
+func (x *Tie) GetDifferent() uint32 {
+	if x != nil {
+		return x.Different
+	}
+	return 0
+}
+
+func (x *Tie) GetPeople() []uint64 {
+	if x != nil {
+		return x.People
+	}
+	return nil
+}
+
+func (x *Tie) GetNot() uint64 {
+	if x != nil {
+		return x.Not
+	}
+	return 0
+}
+
+func (x *Tie) GetNotDifferent() uint32 {
+	if x != nil {
+		return x.NotDifferent
+	}
+	return 0
+}
+
+func (x *Tie) GetNotPeople() []uint64 {
+	if x != nil {
+		return x.NotPeople
+	}
+	return nil
+}
+
+type Said struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Of    *Relation              `protobuf:"bytes,1,opt,name=of,proto3" json:"of,omitempty"`
+	// At most 32, each with how many people have it.
+	Values []*TraitValue `protobuf:"bytes,2,rep,name=values,proto3" json:"values,omitempty"`
+	// There were more, or one was the number of something.
+	Many bool `protobuf:"varint,3,opt,name=many,proto3" json:"many,omitempty"`
+	// Of values that made room for others: how many people had them, as in `TraitValue`.
+	Left       uint32   `protobuf:"varint,4,opt,name=left,proto3" json:"left,omitempty"`
+	LeftPeople []uint64 `protobuf:"fixed64,5,rep,packed,name=left_people,json=leftPeople,proto3" json:"left_people,omitempty"`
+	// Once it ever was more than that there is something or nothing: at most 64 people, those with the lowest pseudonyms. For each how many records or
+	// sets of records said it of them, at most 4, which those were and each one's place in `values`, and whether the same ones ever said something
+	// else. Then those of them who ever had more records than are seen.
+	People  []uint64 `protobuf:"fixed64,6,rep,packed,name=people,proto3" json:"people,omitempty"`
+	Times   []uint32 `protobuf:"varint,7,rep,packed,name=times,proto3" json:"times,omitempty"`
+	Records []uint32 `protobuf:"fixed32,8,rep,packed,name=records,proto3" json:"records,omitempty"`
+	Had     []uint32 `protobuf:"varint,9,rep,packed,name=had,proto3" json:"had,omitempty"`
+	Moved   []bool   `protobuf:"varint,10,rep,packed,name=moved,proto3" json:"moved,omitempty"`
+	Crowd   []uint64 `protobuf:"fixed64,11,rep,packed,name=crowd,proto3" json:"crowd,omitempty"`
+	// It ever was empty.
+	Empty         bool `protobuf:"varint,12,opt,name=empty,proto3" json:"empty,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Said) Reset() {
+	*x = Said{}
+	mi := &file_ember_v1_access_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Said) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Said) ProtoMessage() {}
+
+func (x *Said) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_access_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Said.ProtoReflect.Descriptor instead.
+func (*Said) Descriptor() ([]byte, []int) {
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *Said) GetOf() *Relation {
+	if x != nil {
+		return x.Of
+	}
+	return nil
+}
+
+func (x *Said) GetValues() []*TraitValue {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+func (x *Said) GetMany() bool {
+	if x != nil {
+		return x.Many
+	}
+	return false
+}
+
+func (x *Said) GetLeft() uint32 {
+	if x != nil {
+		return x.Left
+	}
+	return 0
+}
+
+func (x *Said) GetLeftPeople() []uint64 {
+	if x != nil {
+		return x.LeftPeople
+	}
+	return nil
+}
+
+func (x *Said) GetPeople() []uint64 {
+	if x != nil {
+		return x.People
+	}
+	return nil
+}
+
+func (x *Said) GetTimes() []uint32 {
+	if x != nil {
+		return x.Times
+	}
+	return nil
+}
+
+func (x *Said) GetRecords() []uint32 {
+	if x != nil {
+		return x.Records
+	}
+	return nil
+}
+
+func (x *Said) GetHad() []uint32 {
+	if x != nil {
+		return x.Had
+	}
+	return nil
+}
+
+func (x *Said) GetMoved() []bool {
+	if x != nil {
+		return x.Moved
+	}
+	return nil
+}
+
+func (x *Said) GetCrowd() []uint64 {
+	if x != nil {
+		return x.Crowd
+	}
+	return nil
+}
+
+func (x *Said) GetEmpty() bool {
+	if x != nil {
+		return x.Empty
+	}
+	return false
+}
+
+// People of whom a lookup found no records of `kind`.
+type Nobody struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Of    *Missing               `protobuf:"bytes,2,opt,name=of,proto3" json:"of,omitempty"`
+	// How many, as in `TraitValue`, and at most 64 with the lowest pseudonyms.
+	Different     uint32   `protobuf:"varint,3,opt,name=different,proto3" json:"different,omitempty"`
+	People        []uint64 `protobuf:"fixed64,4,rep,packed,name=people,proto3" json:"people,omitempty"`
+	Lowest        []uint64 `protobuf:"fixed64,5,rep,packed,name=lowest,proto3" json:"lowest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Nobody) Reset() {
+	*x = Nobody{}
+	mi := &file_ember_v1_access_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Nobody) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Nobody) ProtoMessage() {}
+
+func (x *Nobody) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_access_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Nobody.ProtoReflect.Descriptor instead.
+func (*Nobody) Descriptor() ([]byte, []int) {
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *Nobody) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *Nobody) GetOf() *Missing {
+	if x != nil {
+		return x.Of
+	}
+	return nil
+}
+
+func (x *Nobody) GetDifferent() uint32 {
+	if x != nil {
+		return x.Different
+	}
+	return 0
+}
+
+func (x *Nobody) GetPeople() []uint64 {
+	if x != nil {
+		return x.People
+	}
+	return nil
+}
+
+func (x *Nobody) GetLowest() []uint64 {
+	if x != nil {
+		return x.Lowest
+	}
+	return nil
+}
+
 type TraitValue struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Place in `Deeds.traits`.
@@ -971,7 +1810,7 @@ type TraitValue struct {
 
 func (x *TraitValue) Reset() {
 	*x = TraitValue{}
-	mi := &file_ember_v1_access_proto_msgTypes[9]
+	mi := &file_ember_v1_access_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -983,7 +1822,7 @@ func (x *TraitValue) String() string {
 func (*TraitValue) ProtoMessage() {}
 
 func (x *TraitValue) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_access_proto_msgTypes[9]
+	mi := &file_ember_v1_access_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -996,7 +1835,7 @@ func (x *TraitValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TraitValue.ProtoReflect.Descriptor instead.
 func (*TraitValue) Descriptor() ([]byte, []int) {
-	return file_ember_v1_access_proto_rawDescGZIP(), []int{9}
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *TraitValue) GetOf() uint32 {
@@ -1052,7 +1891,7 @@ type Person struct {
 
 func (x *Person) Reset() {
 	*x = Person{}
-	mi := &file_ember_v1_access_proto_msgTypes[10]
+	mi := &file_ember_v1_access_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1064,7 +1903,7 @@ func (x *Person) String() string {
 func (*Person) ProtoMessage() {}
 
 func (x *Person) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_access_proto_msgTypes[10]
+	mi := &file_ember_v1_access_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1077,7 +1916,7 @@ func (x *Person) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Person.ProtoReflect.Descriptor instead.
 func (*Person) Descriptor() ([]byte, []int) {
-	return file_ember_v1_access_proto_rawDescGZIP(), []int{10}
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Person) GetId() uint64 {
@@ -1113,7 +1952,7 @@ type Deed struct {
 
 func (x *Deed) Reset() {
 	*x = Deed{}
-	mi := &file_ember_v1_access_proto_msgTypes[11]
+	mi := &file_ember_v1_access_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1125,7 +1964,7 @@ func (x *Deed) String() string {
 func (*Deed) ProtoMessage() {}
 
 func (x *Deed) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_access_proto_msgTypes[11]
+	mi := &file_ember_v1_access_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1138,7 +1977,7 @@ func (x *Deed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Deed.ProtoReflect.Descriptor instead.
 func (*Deed) Descriptor() ([]byte, []int) {
-	return file_ember_v1_access_proto_rawDescGZIP(), []int{11}
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *Deed) GetOperation() string {
@@ -1203,7 +2042,7 @@ type DeedColumn struct {
 
 func (x *DeedColumn) Reset() {
 	*x = DeedColumn{}
-	mi := &file_ember_v1_access_proto_msgTypes[12]
+	mi := &file_ember_v1_access_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1215,7 +2054,7 @@ func (x *DeedColumn) String() string {
 func (*DeedColumn) ProtoMessage() {}
 
 func (x *DeedColumn) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_access_proto_msgTypes[12]
+	mi := &file_ember_v1_access_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1228,7 +2067,7 @@ func (x *DeedColumn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeedColumn.ProtoReflect.Descriptor instead.
 func (*DeedColumn) Descriptor() ([]byte, []int) {
-	return file_ember_v1_access_proto_rawDescGZIP(), []int{12}
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DeedColumn) GetName() string {
@@ -1260,16 +2099,18 @@ type DeedCell struct {
 	// 0 for whose they are.
 	Hash uint64 `protobuf:"fixed64,3,opt,name=hash,proto3" json:"hash,omitempty"`
 	// For whose they are: a bit for each place in `Deeds.traits` whose value was the same, and for each that was known of the person.
-	Whose         bool   `protobuf:"varint,4,opt,name=whose,proto3" json:"whose,omitempty"`
-	Same          uint32 `protobuf:"varint,5,opt,name=same,proto3" json:"same,omitempty"`
-	Of            uint32 `protobuf:"varint,6,opt,name=of,proto3" json:"of,omitempty"`
+	Whose bool   `protobuf:"varint,4,opt,name=whose,proto3" json:"whose,omitempty"`
+	Same  uint64 `protobuf:"varint,5,opt,name=same,proto3" json:"same,omitempty"`
+	Of    uint64 `protobuf:"varint,6,opt,name=of,proto3" json:"of,omitempty"`
+	// And one for each that says something by records of another table (`Relation`) that nobody ever looked for of this person.
+	Unseen        uint64 `protobuf:"varint,7,opt,name=unseen,proto3" json:"unseen,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DeedCell) Reset() {
 	*x = DeedCell{}
-	mi := &file_ember_v1_access_proto_msgTypes[13]
+	mi := &file_ember_v1_access_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1281,7 +2122,7 @@ func (x *DeedCell) String() string {
 func (*DeedCell) ProtoMessage() {}
 
 func (x *DeedCell) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_access_proto_msgTypes[13]
+	mi := &file_ember_v1_access_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1294,7 +2135,7 @@ func (x *DeedCell) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeedCell.ProtoReflect.Descriptor instead.
 func (*DeedCell) Descriptor() ([]byte, []int) {
-	return file_ember_v1_access_proto_rawDescGZIP(), []int{13}
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DeedCell) GetColumn() uint32 {
@@ -1325,16 +2166,23 @@ func (x *DeedCell) GetWhose() bool {
 	return false
 }
 
-func (x *DeedCell) GetSame() uint32 {
+func (x *DeedCell) GetSame() uint64 {
 	if x != nil {
 		return x.Same
 	}
 	return 0
 }
 
-func (x *DeedCell) GetOf() uint32 {
+func (x *DeedCell) GetOf() uint64 {
 	if x != nil {
 		return x.Of
+	}
+	return 0
+}
+
+func (x *DeedCell) GetUnseen() uint64 {
+	if x != nil {
+		return x.Unseen
 	}
 	return 0
 }
@@ -1364,7 +2212,7 @@ type DeedGroup struct {
 
 func (x *DeedGroup) Reset() {
 	*x = DeedGroup{}
-	mi := &file_ember_v1_access_proto_msgTypes[14]
+	mi := &file_ember_v1_access_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1376,7 +2224,7 @@ func (x *DeedGroup) String() string {
 func (*DeedGroup) ProtoMessage() {}
 
 func (x *DeedGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_access_proto_msgTypes[14]
+	mi := &file_ember_v1_access_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1389,7 +2237,7 @@ func (x *DeedGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeedGroup.ProtoReflect.Descriptor instead.
 func (*DeedGroup) Descriptor() ([]byte, []int) {
-	return file_ember_v1_access_proto_rawDescGZIP(), []int{14}
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DeedGroup) GetSort() *TraitValue {
@@ -1482,7 +2330,7 @@ type Differ struct {
 
 func (x *Differ) Reset() {
 	*x = Differ{}
-	mi := &file_ember_v1_access_proto_msgTypes[15]
+	mi := &file_ember_v1_access_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1494,7 +2342,7 @@ func (x *Differ) String() string {
 func (*Differ) ProtoMessage() {}
 
 func (x *Differ) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_access_proto_msgTypes[15]
+	mi := &file_ember_v1_access_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1507,7 +2355,7 @@ func (x *Differ) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Differ.ProtoReflect.Descriptor instead.
 func (*Differ) Descriptor() ([]byte, []int) {
-	return file_ember_v1_access_proto_rawDescGZIP(), []int{15}
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *Differ) GetColumn() uint32 {
@@ -1559,7 +2407,7 @@ type Crossing struct {
 
 func (x *Crossing) Reset() {
 	*x = Crossing{}
-	mi := &file_ember_v1_access_proto_msgTypes[16]
+	mi := &file_ember_v1_access_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1571,7 +2419,7 @@ func (x *Crossing) String() string {
 func (*Crossing) ProtoMessage() {}
 
 func (x *Crossing) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_access_proto_msgTypes[16]
+	mi := &file_ember_v1_access_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1584,7 +2432,7 @@ func (x *Crossing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Crossing.ProtoReflect.Descriptor instead.
 func (*Crossing) Descriptor() ([]byte, []int) {
-	return file_ember_v1_access_proto_rawDescGZIP(), []int{16}
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *Crossing) GetOperation() string {
@@ -1667,16 +2515,18 @@ func (x *Crossing) GetPeople() []uint64 {
 // What a profile knows of who may do what (`Section.access` of an `http` profile's `*` section): what never happens although,
 // going by how often it happens elsewhere or to others, it would have.
 type Boundaries struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Requests      uint64                 `protobuf:"varint,1,opt,name=requests,proto3" json:"requests,omitempty"`
-	Boundaries    []*Boundary            `protobuf:"bytes,2,rep,name=boundaries,proto3" json:"boundaries,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Requests   uint64                 `protobuf:"varint,1,opt,name=requests,proto3" json:"requests,omitempty"`
+	Boundaries []*Boundary            `protobuf:"bytes,2,rep,name=boundaries,proto3" json:"boundaries,omitempty"`
+	// Which records of other tables say what sort of person somebody is. The platform remembers it of everybody.
+	Relations     []*Relation `protobuf:"bytes,3,rep,name=relations,proto3" json:"relations,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Boundaries) Reset() {
 	*x = Boundaries{}
-	mi := &file_ember_v1_access_proto_msgTypes[17]
+	mi := &file_ember_v1_access_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1688,7 +2538,7 @@ func (x *Boundaries) String() string {
 func (*Boundaries) ProtoMessage() {}
 
 func (x *Boundaries) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_access_proto_msgTypes[17]
+	mi := &file_ember_v1_access_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1701,7 +2551,7 @@ func (x *Boundaries) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Boundaries.ProtoReflect.Descriptor instead.
 func (*Boundaries) Descriptor() ([]byte, []int) {
-	return file_ember_v1_access_proto_rawDescGZIP(), []int{17}
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *Boundaries) GetRequests() uint64 {
@@ -1714,6 +2564,13 @@ func (x *Boundaries) GetRequests() uint64 {
 func (x *Boundaries) GetBoundaries() []*Boundary {
 	if x != nil {
 		return x.Boundaries
+	}
+	return nil
+}
+
+func (x *Boundaries) GetRelations() []*Relation {
+	if x != nil {
+		return x.Relations
 	}
 	return nil
 }
@@ -1747,7 +2604,7 @@ type Boundary struct {
 
 func (x *Boundary) Reset() {
 	*x = Boundary{}
-	mi := &file_ember_v1_access_proto_msgTypes[18]
+	mi := &file_ember_v1_access_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1759,7 +2616,7 @@ func (x *Boundary) String() string {
 func (*Boundary) ProtoMessage() {}
 
 func (x *Boundary) ProtoReflect() protoreflect.Message {
-	mi := &file_ember_v1_access_proto_msgTypes[18]
+	mi := &file_ember_v1_access_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1772,7 +2629,7 @@ func (x *Boundary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Boundary.ProtoReflect.Descriptor instead.
 func (*Boundary) Descriptor() ([]byte, []int) {
-	return file_ember_v1_access_proto_rawDescGZIP(), []int{18}
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *Boundary) GetOperation() string {
@@ -1880,6 +2737,170 @@ func (x *Boundary) GetPeople() []uint64 {
 	return nil
 }
 
+type KnownThen_Event struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Batch         int64                  `protobuf:"varint,1,opt,name=batch,proto3" json:"batch,omitempty"`
+	Ordinal       int32                  `protobuf:"varint,2,opt,name=ordinal,proto3" json:"ordinal,omitempty"`
+	Known         []*Known               `protobuf:"bytes,3,rep,name=known,proto3" json:"known,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KnownThen_Event) Reset() {
+	*x = KnownThen_Event{}
+	mi := &file_ember_v1_access_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KnownThen_Event) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KnownThen_Event) ProtoMessage() {}
+
+func (x *KnownThen_Event) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_access_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KnownThen_Event.ProtoReflect.Descriptor instead.
+func (*KnownThen_Event) Descriptor() ([]byte, []int) {
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{7, 0}
+}
+
+func (x *KnownThen_Event) GetBatch() int64 {
+	if x != nil {
+		return x.Batch
+	}
+	return 0
+}
+
+func (x *KnownThen_Event) GetOrdinal() int32 {
+	if x != nil {
+		return x.Ordinal
+	}
+	return 0
+}
+
+func (x *KnownThen_Event) GetKnown() []*Known {
+	if x != nil {
+		return x.Known
+	}
+	return nil
+}
+
+// What records that name them by their `id` say of them.
+type Remembered_Kept struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// As in `Known`, and the last day that was read.
+	Form Form   `protobuf:"varint,2,opt,name=form,proto3,enum=ember.v1.Form" json:"form,omitempty"`
+	Hash uint64 `protobuf:"fixed64,3,opt,name=hash,proto3" json:"hash,omitempty"`
+	Day  uint32 `protobuf:"varint,4,opt,name=day,proto3" json:"day,omitempty"`
+	// Things, at most 256, and the last day each was read.
+	Met     []uint32 `protobuf:"fixed32,5,rep,packed,name=met,proto3" json:"met,omitempty"`
+	MetDays []uint32 `protobuf:"varint,6,rep,packed,name=met_days,json=metDays,proto3" json:"met_days,omitempty"`
+	// The last day that somebody looked for these records, and the last on which there were more than can be known.
+	Looked        uint32 `protobuf:"varint,7,opt,name=looked,proto3" json:"looked,omitempty"`
+	Many          uint32 `protobuf:"varint,8,opt,name=many,proto3" json:"many,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Remembered_Kept) Reset() {
+	*x = Remembered_Kept{}
+	mi := &file_ember_v1_access_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Remembered_Kept) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Remembered_Kept) ProtoMessage() {}
+
+func (x *Remembered_Kept) ProtoReflect() protoreflect.Message {
+	mi := &file_ember_v1_access_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Remembered_Kept.ProtoReflect.Descriptor instead.
+func (*Remembered_Kept) Descriptor() ([]byte, []int) {
+	return file_ember_v1_access_proto_rawDescGZIP(), []int{8, 0}
+}
+
+func (x *Remembered_Kept) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Remembered_Kept) GetForm() Form {
+	if x != nil {
+		return x.Form
+	}
+	return Form_FORM_UNSPECIFIED
+}
+
+func (x *Remembered_Kept) GetHash() uint64 {
+	if x != nil {
+		return x.Hash
+	}
+	return 0
+}
+
+func (x *Remembered_Kept) GetDay() uint32 {
+	if x != nil {
+		return x.Day
+	}
+	return 0
+}
+
+func (x *Remembered_Kept) GetMet() []uint32 {
+	if x != nil {
+		return x.Met
+	}
+	return nil
+}
+
+func (x *Remembered_Kept) GetMetDays() []uint32 {
+	if x != nil {
+		return x.MetDays
+	}
+	return nil
+}
+
+func (x *Remembered_Kept) GetLooked() uint32 {
+	if x != nil {
+		return x.Looked
+	}
+	return 0
+}
+
+func (x *Remembered_Kept) GetMany() uint32 {
+	if x != nil {
+		return x.Many
+	}
+	return 0
+}
+
 var File_ember_v1_access_proto protoreflect.FileDescriptor
 
 const file_ember_v1_access_proto_rawDesc = "" +
@@ -1910,16 +2931,44 @@ const file_ember_v1_access_proto_rawDesc = "" +
 	"\x05Claim\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aallowed\x18\x02 \x01(\bR\aallowed\x12\x12\n" +
-	"\x04kind\x18\x03 \x01(\tR\x04kind\"\xab\x01\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\"\xd2\x01\n" +
 	"\x0eObservedAccess\x12)\n" +
 	"\x03who\x18\x01 \x03(\v2\x17.ember.v1.ObservedTraitR\x03who\x12+\n" +
 	"\atouched\x18\x02 \x03(\v2\x11.ember.v1.TouchedR\atouched\x12'\n" +
 	"\x06claims\x18\x03 \x03(\v2\x0f.ember.v1.ClaimR\x06claims\x12\x18\n" +
-	"\apartial\x18\x04 \x01(\bR\apartial\"[\n" +
+	"\apartial\x18\x04 \x01(\bR\apartial\x12%\n" +
+	"\x05known\x18\x05 \x03(\v2\x0f.ember.v1.KnownR\x05known\"\x97\x01\n" +
+	"\x05Known\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\"\n" +
+	"\x04form\x18\x02 \x01(\x0e2\x0e.ember.v1.FormR\x04form\x12\x12\n" +
+	"\x04hash\x18\x03 \x01(\x06R\x04hash\x12\x10\n" +
+	"\x03met\x18\x04 \x03(\aR\x03met\x12\x18\n" +
+	"\aunknown\x18\x05 \x01(\bR\aunknown\x12\x16\n" +
+	"\x06unseen\x18\x06 \x01(\bR\x06unseen\"\x9e\x01\n" +
+	"\tKnownThen\x121\n" +
+	"\x06events\x18\x01 \x03(\v2\x19.ember.v1.KnownThen.EventR\x06events\x1a^\n" +
+	"\x05Event\x12\x14\n" +
+	"\x05batch\x18\x01 \x01(\x03R\x05batch\x12\x18\n" +
+	"\aordinal\x18\x02 \x01(\x05R\aordinal\x12%\n" +
+	"\x05known\x18\x03 \x03(\v2\x0f.ember.v1.KnownR\x05known\"\xa5\x02\n" +
+	"\n" +
+	"Remembered\x12-\n" +
+	"\x04kept\x18\x01 \x03(\v2\x19.ember.v1.Remembered.KeptR\x04kept\x12\x12\n" +
+	"\x04last\x18\x02 \x01(\rR\x04last\x12\x14\n" +
+	"\x05first\x18\x03 \x01(\rR\x05first\x1a\xbd\x01\n" +
+	"\x04Kept\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\"\n" +
+	"\x04form\x18\x02 \x01(\x0e2\x0e.ember.v1.FormR\x04form\x12\x12\n" +
+	"\x04hash\x18\x03 \x01(\x06R\x04hash\x12\x10\n" +
+	"\x03day\x18\x04 \x01(\rR\x03day\x12\x10\n" +
+	"\x03met\x18\x05 \x03(\aR\x03met\x12\x19\n" +
+	"\bmet_days\x18\x06 \x03(\rR\ametDays\x12\x16\n" +
+	"\x06looked\x18\a \x01(\rR\x06looked\x12\x12\n" +
+	"\x04many\x18\b \x01(\rR\x04many\"[\n" +
 	"\rObservedTrait\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\"\n" +
 	"\x04form\x18\x02 \x01(\x0e2\x0e.ember.v1.FormR\x04form\x12\x12\n" +
-	"\x04hash\x18\x03 \x01(\x06R\x04hash\"\x9c\x02\n" +
+	"\x04hash\x18\x03 \x01(\x06R\x04hash\"\xf1\x02\n" +
 	"\aTouched\x12\x1f\n" +
 	"\x03did\x18\x01 \x01(\x0e2\r.ember.v1.DidR\x03did\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
@@ -1932,14 +2981,71 @@ const file_ember_v1_access_proto_rawDesc = "" +
 	"\x05cells\x18\t \x03(\rR\x05cells\x12\x18\n" +
 	"\arecords\x18\n" +
 	" \x03(\x06R\arecords\x12\x14\n" +
-	"\x05alone\x18\v \x03(\bR\x05alone\"\xe9\x01\n" +
+	"\x05alone\x18\v \x03(\bR\x05alone\x12\x10\n" +
+	"\x03met\x18\f \x03(\aR\x03met\x12\x14\n" +
+	"\x05asked\x18\r \x03(\bR\x05asked\x12+\n" +
+	"\amissing\x18\x0e \x03(\v2\x11.ember.v1.MissingR\amissing\"l\n" +
+	"\aMissing\x12\x0e\n" +
+	"\x02by\x18\x01 \x01(\tR\x02by\x12#\n" +
+	"\x04with\x18\x02 \x03(\v2\x0f.ember.v1.AskedR\x04with\x12\x14\n" +
+	"\x05since\x18\x03 \x03(\tR\x05since\x12\x16\n" +
+	"\x06filled\x18\x04 \x03(\tR\x06filled\"W\n" +
+	"\x05Asked\x12\x16\n" +
+	"\x06column\x18\x01 \x01(\tR\x06column\x12\"\n" +
+	"\x04form\x18\x02 \x01(\x0e2\x0e.ember.v1.FormR\x04form\x12\x12\n" +
+	"\x04hash\x18\x03 \x01(\x06R\x04hash\"\xda\x02\n" +
 	"\x05Deeds\x12\x1a\n" +
 	"\brequests\x18\x01 \x01(\x04R\brequests\x12\x16\n" +
 	"\x06traits\x18\x02 \x03(\tR\x06traits\x12*\n" +
 	"\x05asked\x18\x03 \x03(\v2\x14.ember.v1.TraitValueR\x05asked\x12(\n" +
 	"\x06people\x18\x04 \x03(\v2\x10.ember.v1.PersonR\x06people\x12$\n" +
 	"\x05deeds\x18\x05 \x03(\v2\x0e.ember.v1.DeedR\x05deeds\x120\n" +
-	"\tcrossings\x18\x06 \x03(\v2\x12.ember.v1.CrossingR\tcrossings\"\xa6\x01\n" +
+	"\tcrossings\x18\x06 \x03(\v2\x12.ember.v1.CrossingR\tcrossings\x12\"\n" +
+	"\x04said\x18\a \x03(\v2\x0e.ember.v1.SaidR\x04said\x12!\n" +
+	"\x04ties\x18\b \x03(\v2\r.ember.v1.TieR\x04ties\x12(\n" +
+	"\x06nobody\x18\t \x03(\v2\x10.ember.v1.NobodyR\x06nobody\"\xf1\x01\n" +
+	"\bRelation\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
+	"\x02by\x18\x02 \x01(\tR\x02by\x12\x16\n" +
+	"\x06column\x18\x03 \x01(\tR\x06column\x12\x12\n" +
+	"\x04sort\x18\x04 \x01(\bR\x04sort\x12\x16\n" +
+	"\x06things\x18\x05 \x01(\bR\x06things\x12\x14\n" +
+	"\x05since\x18\x06 \x01(\x03R\x05since\x12,\n" +
+	"\athrough\x18\a \x01(\v2\x12.ember.v1.RelationR\athrough\x12%\n" +
+	"\x05fixed\x18\b \x03(\v2\x0f.ember.v1.AskedR\x05fixed\x12\x12\n" +
+	"\x04full\x18\t \x03(\tR\x04full\"\xf5\x01\n" +
+	"\x03Tie\x12\"\n" +
+	"\x02of\x18\x01 \x01(\v2\x12.ember.v1.RelationR\x02of\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x16\n" +
+	"\x06column\x18\x03 \x01(\tR\x06column\x12\x12\n" +
+	"\x04tied\x18\x04 \x01(\x04R\x04tied\x12\x1c\n" +
+	"\tdifferent\x18\x05 \x01(\rR\tdifferent\x12\x16\n" +
+	"\x06people\x18\x06 \x03(\x06R\x06people\x12\x10\n" +
+	"\x03not\x18\a \x01(\x04R\x03not\x12#\n" +
+	"\rnot_different\x18\b \x01(\rR\fnotDifferent\x12\x1d\n" +
+	"\n" +
+	"not_people\x18\t \x03(\x06R\tnotPeople\"\xbd\x02\n" +
+	"\x04Said\x12\"\n" +
+	"\x02of\x18\x01 \x01(\v2\x12.ember.v1.RelationR\x02of\x12,\n" +
+	"\x06values\x18\x02 \x03(\v2\x14.ember.v1.TraitValueR\x06values\x12\x12\n" +
+	"\x04many\x18\x03 \x01(\bR\x04many\x12\x12\n" +
+	"\x04left\x18\x04 \x01(\rR\x04left\x12\x1f\n" +
+	"\vleft_people\x18\x05 \x03(\x06R\n" +
+	"leftPeople\x12\x16\n" +
+	"\x06people\x18\x06 \x03(\x06R\x06people\x12\x14\n" +
+	"\x05times\x18\a \x03(\rR\x05times\x12\x18\n" +
+	"\arecords\x18\b \x03(\aR\arecords\x12\x10\n" +
+	"\x03had\x18\t \x03(\rR\x03had\x12\x14\n" +
+	"\x05moved\x18\n" +
+	" \x03(\bR\x05moved\x12\x14\n" +
+	"\x05crowd\x18\v \x03(\x06R\x05crowd\x12\x14\n" +
+	"\x05empty\x18\f \x01(\bR\x05empty\"\x8d\x01\n" +
+	"\x06Nobody\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12!\n" +
+	"\x02of\x18\x02 \x01(\v2\x11.ember.v1.MissingR\x02of\x12\x1c\n" +
+	"\tdifferent\x18\x03 \x01(\rR\tdifferent\x12\x16\n" +
+	"\x06people\x18\x04 \x03(\x06R\x06people\x12\x16\n" +
+	"\x06lowest\x18\x05 \x03(\x06R\x06lowest\"\xa6\x01\n" +
 	"\n" +
 	"TraitValue\x12\x0e\n" +
 	"\x02of\x18\x01 \x01(\rR\x02of\x12\"\n" +
@@ -1963,14 +3069,15 @@ const file_ember_v1_access_proto_rawDesc = "" +
 	"DeedColumn\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05given\x18\x02 \x01(\bR\x05given\x12\x12\n" +
-	"\x04many\x18\x03 \x01(\bR\x04many\"\x94\x01\n" +
+	"\x04many\x18\x03 \x01(\bR\x04many\"\xac\x01\n" +
 	"\bDeedCell\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\rR\x06column\x12\"\n" +
 	"\x04form\x18\x02 \x01(\x0e2\x0e.ember.v1.FormR\x04form\x12\x12\n" +
 	"\x04hash\x18\x03 \x01(\x06R\x04hash\x12\x14\n" +
 	"\x05whose\x18\x04 \x01(\bR\x05whose\x12\x12\n" +
-	"\x04same\x18\x05 \x01(\rR\x04same\x12\x0e\n" +
-	"\x02of\x18\x06 \x01(\rR\x02of\"\xb7\x02\n" +
+	"\x04same\x18\x05 \x01(\x04R\x04same\x12\x0e\n" +
+	"\x02of\x18\x06 \x01(\x04R\x02of\x12\x16\n" +
+	"\x06unseen\x18\a \x01(\x04R\x06unseen\"\xb7\x02\n" +
 	"\tDeedGroup\x12(\n" +
 	"\x04sort\x18\x01 \x01(\v2\x14.ember.v1.TraitValueR\x04sort\x12\x1a\n" +
 	"\brequests\x18\x02 \x01(\x04R\brequests\x12\x18\n" +
@@ -2002,13 +3109,14 @@ const file_ember_v1_access_proto_rawDesc = "" +
 	"\tsort_form\x18\t \x01(\x0e2\x0e.ember.v1.FormR\bsortForm\x12\x1b\n" +
 	"\tsort_hash\x18\n" +
 	" \x01(\x06R\bsortHash\x12\x16\n" +
-	"\x06people\x18\v \x03(\x06R\x06people\"\\\n" +
+	"\x06people\x18\v \x03(\x06R\x06people\"\x8e\x01\n" +
 	"\n" +
 	"Boundaries\x12\x1a\n" +
 	"\brequests\x18\x01 \x01(\x04R\brequests\x122\n" +
 	"\n" +
 	"boundaries\x18\x02 \x03(\v2\x12.ember.v1.BoundaryR\n" +
-	"boundaries\"\xb1\x03\n" +
+	"boundaries\x120\n" +
+	"\trelations\x18\x03 \x03(\v2\x12.ember.v1.RelationR\trelations\"\xb1\x03\n" +
 	"\bBoundary\x12\x1c\n" +
 	"\toperation\x18\x01 \x01(\tR\toperation\x12\x1f\n" +
 	"\x03did\x18\x02 \x01(\x0e2\r.ember.v1.DidR\x03did\x12\x12\n" +
@@ -2064,30 +3172,41 @@ func file_ember_v1_access_proto_rawDescGZIP() []byte {
 }
 
 var file_ember_v1_access_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_ember_v1_access_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_ember_v1_access_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_ember_v1_access_proto_goTypes = []any{
-	(Did)(0),               // 0: ember.v1.Did
-	(Form)(0),              // 1: ember.v1.Form
-	(Question)(0),          // 2: ember.v1.Question
-	(*Access)(nil),         // 3: ember.v1.Access
-	(*Statement)(nil),      // 4: ember.v1.Statement
-	(*Rows)(nil),           // 5: ember.v1.Rows
-	(*Cell)(nil),           // 6: ember.v1.Cell
-	(*Claim)(nil),          // 7: ember.v1.Claim
-	(*ObservedAccess)(nil), // 8: ember.v1.ObservedAccess
-	(*ObservedTrait)(nil),  // 9: ember.v1.ObservedTrait
-	(*Touched)(nil),        // 10: ember.v1.Touched
-	(*Deeds)(nil),          // 11: ember.v1.Deeds
-	(*TraitValue)(nil),     // 12: ember.v1.TraitValue
-	(*Person)(nil),         // 13: ember.v1.Person
-	(*Deed)(nil),           // 14: ember.v1.Deed
-	(*DeedColumn)(nil),     // 15: ember.v1.DeedColumn
-	(*DeedCell)(nil),       // 16: ember.v1.DeedCell
-	(*DeedGroup)(nil),      // 17: ember.v1.DeedGroup
-	(*Differ)(nil),         // 18: ember.v1.Differ
-	(*Crossing)(nil),       // 19: ember.v1.Crossing
-	(*Boundaries)(nil),     // 20: ember.v1.Boundaries
-	(*Boundary)(nil),       // 21: ember.v1.Boundary
+	(Did)(0),                // 0: ember.v1.Did
+	(Form)(0),               // 1: ember.v1.Form
+	(Question)(0),           // 2: ember.v1.Question
+	(*Access)(nil),          // 3: ember.v1.Access
+	(*Statement)(nil),       // 4: ember.v1.Statement
+	(*Rows)(nil),            // 5: ember.v1.Rows
+	(*Cell)(nil),            // 6: ember.v1.Cell
+	(*Claim)(nil),           // 7: ember.v1.Claim
+	(*ObservedAccess)(nil),  // 8: ember.v1.ObservedAccess
+	(*Known)(nil),           // 9: ember.v1.Known
+	(*KnownThen)(nil),       // 10: ember.v1.KnownThen
+	(*Remembered)(nil),      // 11: ember.v1.Remembered
+	(*ObservedTrait)(nil),   // 12: ember.v1.ObservedTrait
+	(*Touched)(nil),         // 13: ember.v1.Touched
+	(*Missing)(nil),         // 14: ember.v1.Missing
+	(*Asked)(nil),           // 15: ember.v1.Asked
+	(*Deeds)(nil),           // 16: ember.v1.Deeds
+	(*Relation)(nil),        // 17: ember.v1.Relation
+	(*Tie)(nil),             // 18: ember.v1.Tie
+	(*Said)(nil),            // 19: ember.v1.Said
+	(*Nobody)(nil),          // 20: ember.v1.Nobody
+	(*TraitValue)(nil),      // 21: ember.v1.TraitValue
+	(*Person)(nil),          // 22: ember.v1.Person
+	(*Deed)(nil),            // 23: ember.v1.Deed
+	(*DeedColumn)(nil),      // 24: ember.v1.DeedColumn
+	(*DeedCell)(nil),        // 25: ember.v1.DeedCell
+	(*DeedGroup)(nil),       // 26: ember.v1.DeedGroup
+	(*Differ)(nil),          // 27: ember.v1.Differ
+	(*Crossing)(nil),        // 28: ember.v1.Crossing
+	(*Boundaries)(nil),      // 29: ember.v1.Boundaries
+	(*Boundary)(nil),        // 30: ember.v1.Boundary
+	(*KnownThen_Event)(nil), // 31: ember.v1.KnownThen.Event
+	(*Remembered_Kept)(nil), // 32: ember.v1.Remembered.Kept
 }
 var file_ember_v1_access_proto_depIdxs = []int32{
 	5,  // 0: ember.v1.Access.who:type_name -> ember.v1.Rows
@@ -2096,39 +3215,58 @@ var file_ember_v1_access_proto_depIdxs = []int32{
 	6,  // 3: ember.v1.Statement.bound:type_name -> ember.v1.Cell
 	5,  // 4: ember.v1.Statement.rows:type_name -> ember.v1.Rows
 	6,  // 5: ember.v1.Rows.cells:type_name -> ember.v1.Cell
-	9,  // 6: ember.v1.ObservedAccess.who:type_name -> ember.v1.ObservedTrait
-	10, // 7: ember.v1.ObservedAccess.touched:type_name -> ember.v1.Touched
+	12, // 6: ember.v1.ObservedAccess.who:type_name -> ember.v1.ObservedTrait
+	13, // 7: ember.v1.ObservedAccess.touched:type_name -> ember.v1.Touched
 	7,  // 8: ember.v1.ObservedAccess.claims:type_name -> ember.v1.Claim
-	1,  // 9: ember.v1.ObservedTrait.form:type_name -> ember.v1.Form
-	0,  // 10: ember.v1.Touched.did:type_name -> ember.v1.Did
-	1,  // 11: ember.v1.Touched.forms:type_name -> ember.v1.Form
-	12, // 12: ember.v1.Deeds.asked:type_name -> ember.v1.TraitValue
-	13, // 13: ember.v1.Deeds.people:type_name -> ember.v1.Person
-	14, // 14: ember.v1.Deeds.deeds:type_name -> ember.v1.Deed
-	19, // 15: ember.v1.Deeds.crossings:type_name -> ember.v1.Crossing
-	1,  // 16: ember.v1.TraitValue.form:type_name -> ember.v1.Form
-	12, // 17: ember.v1.Person.traits:type_name -> ember.v1.TraitValue
-	0,  // 18: ember.v1.Deed.did:type_name -> ember.v1.Did
-	15, // 19: ember.v1.Deed.columns:type_name -> ember.v1.DeedColumn
-	16, // 20: ember.v1.Deed.cells:type_name -> ember.v1.DeedCell
-	17, // 21: ember.v1.Deed.groups:type_name -> ember.v1.DeedGroup
-	18, // 22: ember.v1.Deed.differ:type_name -> ember.v1.Differ
-	1,  // 23: ember.v1.DeedCell.form:type_name -> ember.v1.Form
-	12, // 24: ember.v1.DeedGroup.sort:type_name -> ember.v1.TraitValue
-	0,  // 25: ember.v1.Crossing.did:type_name -> ember.v1.Did
-	2,  // 26: ember.v1.Crossing.question:type_name -> ember.v1.Question
-	1,  // 27: ember.v1.Crossing.form:type_name -> ember.v1.Form
-	1,  // 28: ember.v1.Crossing.sort_form:type_name -> ember.v1.Form
-	21, // 29: ember.v1.Boundaries.boundaries:type_name -> ember.v1.Boundary
-	0,  // 30: ember.v1.Boundary.did:type_name -> ember.v1.Did
-	2,  // 31: ember.v1.Boundary.question:type_name -> ember.v1.Question
-	1,  // 32: ember.v1.Boundary.form:type_name -> ember.v1.Form
-	1,  // 33: ember.v1.Boundary.sort_form:type_name -> ember.v1.Form
-	34, // [34:34] is the sub-list for method output_type
-	34, // [34:34] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	9,  // 9: ember.v1.ObservedAccess.known:type_name -> ember.v1.Known
+	1,  // 10: ember.v1.Known.form:type_name -> ember.v1.Form
+	31, // 11: ember.v1.KnownThen.events:type_name -> ember.v1.KnownThen.Event
+	32, // 12: ember.v1.Remembered.kept:type_name -> ember.v1.Remembered.Kept
+	1,  // 13: ember.v1.ObservedTrait.form:type_name -> ember.v1.Form
+	0,  // 14: ember.v1.Touched.did:type_name -> ember.v1.Did
+	1,  // 15: ember.v1.Touched.forms:type_name -> ember.v1.Form
+	14, // 16: ember.v1.Touched.missing:type_name -> ember.v1.Missing
+	15, // 17: ember.v1.Missing.with:type_name -> ember.v1.Asked
+	1,  // 18: ember.v1.Asked.form:type_name -> ember.v1.Form
+	21, // 19: ember.v1.Deeds.asked:type_name -> ember.v1.TraitValue
+	22, // 20: ember.v1.Deeds.people:type_name -> ember.v1.Person
+	23, // 21: ember.v1.Deeds.deeds:type_name -> ember.v1.Deed
+	28, // 22: ember.v1.Deeds.crossings:type_name -> ember.v1.Crossing
+	19, // 23: ember.v1.Deeds.said:type_name -> ember.v1.Said
+	18, // 24: ember.v1.Deeds.ties:type_name -> ember.v1.Tie
+	20, // 25: ember.v1.Deeds.nobody:type_name -> ember.v1.Nobody
+	17, // 26: ember.v1.Relation.through:type_name -> ember.v1.Relation
+	15, // 27: ember.v1.Relation.fixed:type_name -> ember.v1.Asked
+	17, // 28: ember.v1.Tie.of:type_name -> ember.v1.Relation
+	17, // 29: ember.v1.Said.of:type_name -> ember.v1.Relation
+	21, // 30: ember.v1.Said.values:type_name -> ember.v1.TraitValue
+	14, // 31: ember.v1.Nobody.of:type_name -> ember.v1.Missing
+	1,  // 32: ember.v1.TraitValue.form:type_name -> ember.v1.Form
+	21, // 33: ember.v1.Person.traits:type_name -> ember.v1.TraitValue
+	0,  // 34: ember.v1.Deed.did:type_name -> ember.v1.Did
+	24, // 35: ember.v1.Deed.columns:type_name -> ember.v1.DeedColumn
+	25, // 36: ember.v1.Deed.cells:type_name -> ember.v1.DeedCell
+	26, // 37: ember.v1.Deed.groups:type_name -> ember.v1.DeedGroup
+	27, // 38: ember.v1.Deed.differ:type_name -> ember.v1.Differ
+	1,  // 39: ember.v1.DeedCell.form:type_name -> ember.v1.Form
+	21, // 40: ember.v1.DeedGroup.sort:type_name -> ember.v1.TraitValue
+	0,  // 41: ember.v1.Crossing.did:type_name -> ember.v1.Did
+	2,  // 42: ember.v1.Crossing.question:type_name -> ember.v1.Question
+	1,  // 43: ember.v1.Crossing.form:type_name -> ember.v1.Form
+	1,  // 44: ember.v1.Crossing.sort_form:type_name -> ember.v1.Form
+	30, // 45: ember.v1.Boundaries.boundaries:type_name -> ember.v1.Boundary
+	17, // 46: ember.v1.Boundaries.relations:type_name -> ember.v1.Relation
+	0,  // 47: ember.v1.Boundary.did:type_name -> ember.v1.Did
+	2,  // 48: ember.v1.Boundary.question:type_name -> ember.v1.Question
+	1,  // 49: ember.v1.Boundary.form:type_name -> ember.v1.Form
+	1,  // 50: ember.v1.Boundary.sort_form:type_name -> ember.v1.Form
+	9,  // 51: ember.v1.KnownThen.Event.known:type_name -> ember.v1.Known
+	1,  // 52: ember.v1.Remembered.Kept.form:type_name -> ember.v1.Form
+	53, // [53:53] is the sub-list for method output_type
+	53, // [53:53] is the sub-list for method input_type
+	53, // [53:53] is the sub-list for extension type_name
+	53, // [53:53] is the sub-list for extension extendee
+	0,  // [0:53] is the sub-list for field type_name
 }
 
 func init() { file_ember_v1_access_proto_init() }
@@ -2147,7 +3285,7 @@ func file_ember_v1_access_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ember_v1_access_proto_rawDesc), len(file_ember_v1_access_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   19,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

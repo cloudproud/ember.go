@@ -1039,13 +1039,13 @@ type AccessEvidence struct {
 	// UNSPECIFIED: the request itself, whatever it did.
 	Did  Did    `protobuf:"varint,2,opt,name=did,proto3,enum=ember.v1.Did" json:"did,omitempty"`
 	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
-	// Of the record, or of ROLE of whoever asked.
+	// Of the record, or of ROLE of whoever asked: a column of their own, or with a `.` in it what records of another table say of them (`Known.name`).
 	Column string `protobuf:"bytes,4,opt,name=column,proto3" json:"column,omitempty"`
 	// What was found there. UNSPECIFIED for a GIVEN: any value.
 	Form Form `protobuf:"varint,5,opt,name=form,proto3,enum=ember.v1.Form" json:"form,omitempty"`
-	// Compared only with people who have the same value here, `sort_form` and `sort_hash`; empty: with everybody.
+	// Compared only with people who have the same value here, `sort_form` and `sort_hash`, called as `column` of ROLE; empty: with everybody.
 	Sort string `protobuf:"bytes,6,opt,name=sort,proto3" json:"sort,omitempty"`
-	// Of THEIRS and OWN: the columns of a person that say whose a record is.
+	// Of THEIRS and OWN: what says of a person whose a record is, called as `column` of ROLE.
 	Traits []string `protobuf:"bytes,7,rep,name=traits,proto3" json:"traits,omitempty"`
 	// Of so many, requests for ROLE and else records, so many would have been like this, going by how often it happens elsewhere or
 	// to others, and so many were.
