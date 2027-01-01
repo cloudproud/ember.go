@@ -28,7 +28,7 @@ const (
 // classes. Structure stays readable: the operation, field and container keys, shapes and service-origin values.
 type Observation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Observation schema; currently 2. Observations of another schema are refused, but the platform reads 1.
+	// Observation schema; currently 2. Observations of another schema are refused.
 	Schema uint32 `protobuf:"varint,1,opt,name=schema,proto3" json:"schema,omitempty"`
 	// Key of every hash in the observation.
 	HashKeyId string `protobuf:"bytes,2,opt,name=hash_key_id,json=hashKeyId,proto3" json:"hash_key_id,omitempty"`
@@ -37,11 +37,6 @@ type Observation struct {
 	// Unix millis.
 	Ts     int64  `protobuf:"varint,4,opt,name=ts,proto3" json:"ts,omitempty"`
 	Source string `protobuf:"bytes,5,opt,name=source,proto3" json:"source,omitempty"`
-	// The text of the operation in schema 1, which the platform still accepts; empty in schema 2. Temporary (ADR 0002,
-	// "Current implementation gaps").
-	//
-	// Deprecated: Marked as deprecated in ember/v1/observation.proto.
-	OperationText string `protobuf:"bytes,6,opt,name=operation_text,json=operationText,proto3" json:"operation_text,omitempty"`
 	// `Event.operation` with identifier-like segments replaced by placeholders, or the operation its SQL statement
 	// names; `method` and `route`, or `job`, for a `trace` observation. Its text (docs/contract.md, "Operations") names
 	// the profile section, statistics and reports.
@@ -143,14 +138,6 @@ func (x *Observation) GetTs() int64 {
 func (x *Observation) GetSource() string {
 	if x != nil {
 		return x.Source
-	}
-	return ""
-}
-
-// Deprecated: Marked as deprecated in ember/v1/observation.proto.
-func (x *Observation) GetOperationText() string {
-	if x != nil {
-		return x.OperationText
 	}
 	return ""
 }
@@ -1407,14 +1394,13 @@ var File_ember_v1_observation_proto protoreflect.FileDescriptor
 
 const file_ember_v1_observation_proto_rawDesc = "" +
 	"\n" +
-	"\x1aember/v1/observation.proto\x12\bember.v1\x1a\x15ember/v1/access.proto\x1a\x14ember/v1/event.proto\x1a\x15ember/v1/report.proto\"\xfb\x06\n" +
+	"\x1aember/v1/observation.proto\x12\bember.v1\x1a\x15ember/v1/access.proto\x1a\x14ember/v1/event.proto\x1a\x15ember/v1/report.proto\"\xe6\x06\n" +
 	"\vObservation\x12\x16\n" +
 	"\x06schema\x18\x01 \x01(\rR\x06schema\x12\x1e\n" +
 	"\vhash_key_id\x18\x02 \x01(\tR\thashKeyId\x12\x19\n" +
 	"\bevent_id\x18\x03 \x01(\tR\aeventId\x12\x0e\n" +
 	"\x02ts\x18\x04 \x01(\x03R\x02ts\x12\x16\n" +
-	"\x06source\x18\x05 \x01(\tR\x06source\x12)\n" +
-	"\x0eoperation_text\x18\x06 \x01(\tB\x02\x18\x01R\roperationText\x120\n" +
+	"\x06source\x18\x05 \x01(\tR\x06source\x120\n" +
 	"\toperation\x18\x14 \x03(\v2\x12.ember.v1.KeyValueR\toperation\x12\x1c\n" +
 	"\tunmatched\x18\a \x01(\bR\tunmatched\x12\x19\n" +
 	"\btrace_id\x18\b \x01(\tR\atraceId\x12\x17\n" +
@@ -1435,7 +1421,7 @@ const file_ember_v1_observation_proto_rawDesc = "" +
 	"\vfingerprint\x18\x16 \x03(\v2\x15.ember.v1.ClientTraitR\vfingerprint\x12\x1f\n" +
 	"\vduration_us\x18\x17 \x01(\x04R\n" +
 	"durationUs\x120\n" +
-	"\x06access\x18\x18 \x01(\v2\x18.ember.v1.ObservedAccessR\x06access\"3\n" +
+	"\x06access\x18\x18 \x01(\v2\x18.ember.v1.ObservedAccessR\x06accessJ\x04\b\x06\x10\aR\x0eoperation_text\"3\n" +
 	"\vClientTrait\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04hash\x18\x02 \x01(\tR\x04hash\"}\n" +
